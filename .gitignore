@@ -6,9 +6,9 @@ dist/
 # Large local artifacts, evaluation renders & recorded videos
 evals/
 references/
-deliverables/*.mp4
-deliverables/*.webm
-deliverables/_tmp*/
+*.mp4
+*.webm
+**/deliverables/_tmp*/
 
 # Python & Blender temp files
 __pycache__/
