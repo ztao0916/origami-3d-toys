@@ -1,0 +1,135 @@
+export const GRID_SIZE = 5;
+export const TILE_SIZE = 2.0;
+export const HALF_SPAN = (GRID_SIZE * TILE_SIZE) * 0.5; // 5.0
+export const STORAGE_KEY = 'pop_up_advent_state_v2';
+
+export const IMPLEMENTED_DAYS = new Set([1, 2, 3, 4]);
+export const DEFAULT_INTRO_DAYS = [1, 2, 3];
+export const FEATURED_TODAY_DAY = 4;
+
+export const BELL_SPAWNS = [
+  { id: 1, x: -2.95, z: -2.95, label: 'Pine Meadow Bell' },
+  { id: 2, x: -1.0, z: -2.95, label: 'Ribbon Path Bell' },
+  { id: 3, x: 2.95, z: -2.95, label: 'Cabin Porch Bell' },
+];
+
+export const ADVENT_DAYS = Array.from({ length: 25 }, (_, index) => {
+  const day = index + 1;
+  const row = Math.floor(index / GRID_SIZE);
+  const col = index % GRID_SIZE;
+  const gx = col - 2; // -2 .. +2
+  const gz = row - 2; // -2 .. +2
+
+  const details = {
+    1: {
+      title: 'Snowy Origami Pine',
+      note: 'Folded boughs dusted with winter paper snow. Tap the tree anytime to twinkle its fairy lights!',
+    },
+    2: {
+      title: 'Mulled Wine Stall',
+      note: 'Warm spiced cider & glowing paper lanterns under a candy-striped canopy. Tap to send up cozy steam!',
+    },
+    3: {
+      title: 'Ribboned Gift Stack',
+      note: 'Three hand-folded parcels waiting beneath a tiny fir. Tap the ribbons for a festive bounce!',
+    },
+    4: {
+      title: 'Log Snow Cabin',
+      note: 'Happy Dec 4! Cozy timber walls, warm mullioned windows, and a brick chimney—tap the roof for paper smoke puffs!',
+    },
+  };
+
+  const info = details[day] || {
+    title: `Day ${day} · Sealed`,
+    note: 'Tied with a festive paper ribbon—unlocking in the next chapter!',
+  };
+
+  return {
+    day,
+    row,
+    col,
+    gx,
+    gz,
+    worldX: gx * TILE_SIZE,
+    worldZ: gz * TILE_SIZE,
+    implemented: IMPLEMENTED_DAYS.has(day),
+    isToday: day === FEATURED_TODAY_DAY,
+    title: info.title,
+    note: info.note,
+  };
+});
+
+export function getDayAtGrid(gx, gz) {
+  if (gx < -2 || gx > 2 || gz < -2 || gz > 2) return null;
+  const col = gx + 2;
+  const row = gz + 2;
+  return ADVENT_DAYS[row * GRID_SIZE + col] || null;
+}
+
+export function getDayAtWorld(x, z) {
+  const gx = Math.round(x / TILE_SIZE);
+  const gz = Math.round(z / TILE_SIZE);
+  return getDayAtGrid(gx, gz);
+}
+
+export function loadAdventState() {
+  const fallback = {
+    hasSaved: false,
+    openedDays: new Set(DEFAULT_INTRO_DAYS),
+    collectedBells: new Set(),
+  };
+
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return fallback;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return fallback;
+
+    const parsed = JSON.parse(raw);
+    const openedDays = new Set();
+    if (Array.isArray(parsed?.openedDays)) {
+      for (const item of parsed.openedDays) {
+        const n = Number(item);
+        if (IMPLEMENTED_DAYS.has(n)) openedDays.add(n);
+      }
+    }
+
+    const collectedBells = new Set();
+    if (Array.isArray(parsed?.collectedBells)) {
+      for (const b of parsed.collectedBells) {
+        const id = Number(b);
+        if (id >= 1 && id <= BELL_SPAWNS.length) collectedBells.add(id);
+      }
+    }
+
+    return {
+      hasSaved: true,
+      openedDays,
+      collectedBells,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveAdventState(openedSet, bellsSet) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const payload = {
+      openedDays: Array.from(openedSet).sort((a, b) => a - b),
+      collectedBells: Array.from(bellsSet).sort((a, b) => a - b),
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
+export function resetAdventStateToIntro() {
+  const openedDays = new Set(DEFAULT_INTRO_DAYS);
+  const collectedBells = new Set();
+  saveAdventState(openedDays, collectedBells);
+  return { openedDays, collectedBells };
+}

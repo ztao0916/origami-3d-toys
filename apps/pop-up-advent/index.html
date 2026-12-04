@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Pop-up Advent · Christmas Paper Diorama</title>
+    <link rel="icon" href="data:," />
+    <style>
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #cfd8e0;
+        color: #24302a;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-font-smoothing: antialiased;
+        overscroll-behavior: none;
+      }
+      #app {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+        touch-action: none;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      .hud-root {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .hud-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .hud-brand {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        background: rgba(244, 239, 230, 0.82);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid rgba(44, 85, 62, 0.18);
+        border-radius: 8px;
+        padding: 8px 12px;
+      }
+      .hud-title {
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #2c553e;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .hud-badge {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        color: #fffaf0;
+        background: #b8332a;
+        padding: 2px 8px;
+        border-radius: 999px;
+      }
+      .hud-badge.is-gold {
+        background: #c98f27;
+        color: #fffdf7;
+      }
+      .hud-subtitle {
+        font-size: 11px;
+        color: rgba(36, 48, 42, 0.75);
+        letter-spacing: 0.02em;
+      }
+      .hud-controls {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+        pointer-events: auto;
+      }
+      .hud-btn {
+        appearance: none;
+        background: rgba(244, 239, 230, 0.86);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid rgba(44, 85, 62, 0.22);
+        color: #24302a;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        padding: 7px 11px;
+        min-height: 34px;
+        border-radius: 7px;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      }
+      .hud-btn:hover {
+        background: rgba(255, 250, 240, 0.98);
+        border-color: rgba(184, 51, 42, 0.45);
+      }
+      .hud-btn:active {
+        transform: scale(0.97);
+      }
+      .hud-bottom-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+      }
+      .note-card {
+        pointer-events: auto;
+        display: none;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        max-width: 440px;
+        width: 100%;
+        background: rgba(255, 249, 238, 0.95);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1.5px solid #e2af48;
+        box-shadow: 0 10px 26px rgba(32, 24, 16, 0.18);
+        border-radius: 10px;
+        padding: 11px 14px;
+        color: #2c241d;
+      }
+      .note-card.is-visible {
+        display: flex;
+      }
+      .note-eyebrow {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #b8332a;
+        margin-bottom: 2px;
+      }
+      .note-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: #2c553e;
+        margin-bottom: 3px;
+      }
+      .note-body {
+        font-size: 12px;
+        line-height: 1.45;
+        color: rgba(36, 48, 42, 0.85);
+      }
+      .note-close {
+        appearance: none;
+        border: none;
+        background: rgba(44, 85, 62, 0.1);
+        color: #2c553e;
+        width: 24px;
+        height: 24px;
+        border-radius: 999px;
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .note-close:hover {
+        background: rgba(184, 51, 42, 0.16);
+        color: #b8332a;
+      }
+      .hud-bottom {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+      }
+      .hud-hint {
+        font-size: 11.5px;
+        letter-spacing: 0.015em;
+        color: rgba(36, 48, 42, 0.86);
+        background: rgba(244, 239, 230, 0.84);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        padding: 6px 11px;
+        border-radius: 7px;
+        border: 1px solid rgba(44, 85, 62, 0.16);
+      }
+      .hud-metrics {
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        color: rgba(36, 48, 42, 0.58);
+        letter-spacing: 0.03em;
+        white-space: nowrap;
+      }
+      @media (max-width: 640px) {
+        .hud-brand {
+          padding: 6px 10px;
+        }
+        .hud-title {
+          font-size: 12.5px;
+        }
+        .hud-btn {
+          font-size: 11px;
+          padding: 6px 9px;
+          min-height: 32px;
+        }
+        .hud-metrics {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

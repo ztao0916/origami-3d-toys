@@ -1,0 +1,23 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+.vite/
+
+# Large local artifacts, evaluation renders & recorded videos
+evals/
+references/
+deliverables/*.mp4
+deliverables/*.webm
+deliverables/_tmp*/
+
+# Python & Blender temp files
+__pycache__/
+*.py[cod]
+*.blend1
+*.blend2
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.env
+.env.*

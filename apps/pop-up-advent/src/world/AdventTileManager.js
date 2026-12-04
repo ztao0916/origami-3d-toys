@@ -1,0 +1,496 @@
+import * as THREE from 'three';
+import {
+  ADVENT_DAYS,
+  BELL_SPAWNS,
+  FEATURED_TODAY_DAY,
+  getDayAtWorld,
+  loadAdventState,
+  saveAdventState,
+  resetAdventStateToIntro,
+} from './AdventGrid.js';
+import { TileFoldAnimator } from './SpringFold.js';
+import {
+  createSharedMaterials,
+  loadDayModelTemplates,
+  buildAdventCellGroup,
+  buildDay4GuideBeacon,
+  buildCollectibleBell,
+} from './AdventModels.js';
+
+const LANTERN_POOL_SIZE = 4;
+const LANTERN_COLOR = 0xffb347;
+const LANTERN_INTENSITY = 0.92;
+const LANTERN_DISTANCE = 4.4;
+const LANTERN_DECAY = 2.0;
+
+const STEP_TRIGGER_RADIUS = 0.72;
+const BELL_PICKUP_RADIUS = 0.68;
+const _tmpVec3 = new THREE.Vector3();
+
+function findNamedObject(root, substring) {
+  let found = null;
+  root.traverse((obj) => {
+    if (!found && obj.name && obj.name.includes(substring)) {
+      found = obj;
+    }
+  });
+  return found;
+}
+
+export class AdventTileManager {
+  constructor(scene, callbacks = {}) {
+    this.scene = scene;
+    this.onFoldEvent = callbacks.onFoldEvent || null;
+    this.onDayOpened = callbacks.onDayOpened || null;
+    this.onDayPoked = callbacks.onDayPoked || null;
+    this.onSealedTap = callbacks.onSealedTap || null;
+    this.onBellCollected = callbacks.onBellCollected || null;
+
+    this.cells = new Map();
+    this.hitMeshes = [];
+    this.glowMaterials = new Map();
+    this._glowPulseTimers = new Map();
+
+    const saved = loadAdventState();
+    this._hasSavedState = saved.hasSaved;
+    this.openedDays = saved.openedDays;
+    this.collectedBells = saved.collectedBells;
+
+    this._introQueue = [];
+    this._introElapsed = 0;
+    this._lastSteppedDay = null;
+    this._assetsLoaded = false;
+
+    this._day4Beacon = null;
+    this._beaconClock = 0;
+
+    this._bells = [];
+    this._particles = [];
+    this._particleGeo = new THREE.OctahedronGeometry(0.055, 0);
+
+    this.lanternLights = [];
+    for (let i = 0; i < LANTERN_POOL_SIZE; i++) {
+      const light = new THREE.PointLight(
+        LANTERN_COLOR,
+        0,
+        LANTERN_DISTANCE,
+        LANTERN_DECAY
+      );
+      light.castShadow = false;
+      light.visible = false;
+      light.name = `Advent_Pooled_Light_${i}`;
+      if (this.scene) {
+        this.scene.add(light);
+      }
+      this.lanternLights.push(light);
+    }
+  }
+
+  async loadAssets(cardstockTextures = {}) {
+    this.materials = createSharedMaterials(cardstockTextures);
+    const { templates, glowMaterials } = await loadDayModelTemplates(cardstockTextures);
+    this.glowMaterials = glowMaterials;
+
+    const hitGeo = new THREE.BoxGeometry(1.88, 0.28, 1.88);
+    const hitMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+
+    const shouldRunIntro = !this._hasSavedState;
+
+    for (const dayMeta of ADVENT_DAYS) {
+      const dayTemplate = templates.get(dayMeta.day) || null;
+      const group = buildAdventCellGroup(dayMeta, this.materials, dayTemplate);
+      group.position.set(dayMeta.worldX, 0, dayMeta.worldZ);
+
+      const animator = new TileFoldAnimator(group, dayMeta, this.onFoldEvent);
+      const lanternObject = dayMeta.implemented ? findNamedObject(group, 'Lantern') : null;
+      const emitterNode =
+        findNamedObject(group, 'Chimney_Top') ||
+        findNamedObject(group, 'SteamAnchor') ||
+        lanternObject;
+
+      const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+      hitMesh.position.set(dayMeta.worldX, 0.14, dayMeta.worldZ);
+      hitMesh.name = `HitCell_${dayMeta.day}`;
+      hitMesh.userData.day = dayMeta.day;
+      if (this.scene) {
+        this.scene.add(hitMesh);
+        this.scene.add(group);
+      }
+      this.hitMeshes.push(hitMesh);
+
+      const shouldStartImmediate =
+        this._hasSavedState && dayMeta.implemented && this.openedDays.has(dayMeta.day);
+      animator.setTargetPopped(shouldStartImmediate, true);
+
+      this.cells.set(dayMeta.day, {
+        day: dayMeta.day,
+        meta: dayMeta,
+        group,
+        animator,
+        lanternObject,
+        emitterNode,
+        opened: shouldStartImmediate,
+      });
+    }
+
+    // Build Day 4 highlight guide beacon
+    const day4Meta = ADVENT_DAYS[FEATURED_TODAY_DAY - 1];
+    this._day4Beacon = buildDay4GuideBeacon(this.materials);
+    this._day4Beacon.group.position.set(day4Meta.worldX, 0, day4Meta.worldZ);
+    this._day4Beacon.group.visible = !this.openedDays.has(FEATURED_TODAY_DAY);
+    if (this.scene) {
+      this.scene.add(this._day4Beacon.group);
+    }
+
+    // Build 3 collectible golden bells along the snowy paths near Day 1-4
+    for (const spawn of BELL_SPAWNS) {
+      const bellObj = buildCollectibleBell(spawn.id, this.materials);
+      bellObj.group.position.set(spawn.x, 0, spawn.z);
+      bellObj.group.visible = !this.collectedBells.has(spawn.id);
+      if (this.scene) {
+        this.scene.add(bellObj.group);
+      }
+      this._bells.push({
+        id: spawn.id,
+        x: spawn.x,
+        z: spawn.z,
+        label: spawn.label,
+        collected: this.collectedBells.has(spawn.id),
+        ...bellObj,
+      });
+    }
+
+    this._assetsLoaded = true;
+    this._syncLanternLights();
+
+    if (shouldRunIntro) {
+      this.openedDays.clear();
+      this._scheduleIntroPopups([1, 2, 3]);
+    }
+  }
+
+  _scheduleIntroPopups(days) {
+    this._introQueue = days.map((day, idx) => ({
+      day,
+      delay: 0.25 + idx * 0.22,
+    }));
+    this._introElapsed = 0;
+  }
+
+  getHitMeshes() {
+    return this.hitMeshes;
+  }
+
+  getOpenedCount() {
+    return this.openedDays.size;
+  }
+
+  getCollectedBellCount() {
+    return this.collectedBells.size;
+  }
+
+  getTotalBellCount() {
+    return BELL_SPAWNS.length;
+  }
+
+  getFoldedCount() {
+    let count = 0;
+    for (const entry of this.cells.values()) {
+      if (!entry.opened) count += 1;
+    }
+    return count;
+  }
+
+  _spawnPokeParticles(entry) {
+    if (!this.scene || !entry) return;
+    entry.group.updateMatrixWorld(true);
+
+    const origin = new THREE.Vector3(entry.meta.worldX, 0.85, entry.meta.worldZ);
+    if (entry.emitterNode) {
+      entry.emitterNode.getWorldPosition(origin);
+    }
+
+    const isSmoke = entry.day === 4 || entry.day === 2;
+    const count = isSmoke ? 8 : 9;
+
+    for (let i = 0; i < count; i++) {
+      const color = isSmoke
+        ? i % 2 === 0
+          ? 0xf5f0e6
+          : 0xdde4ec
+        : i % 2 === 0
+          ? 0xffd27a
+          : 0xb8332a;
+      const mat = new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.92,
+      });
+      const mesh = new THREE.Mesh(this._particleGeo, mat);
+      mesh.position.copy(origin);
+      mesh.position.x += (Math.random() - 0.5) * (isSmoke ? 0.12 : 0.45);
+      mesh.position.z += (Math.random() - 0.5) * (isSmoke ? 0.12 : 0.45);
+      mesh.scale.setScalar(isSmoke ? 0.95 : 0.72);
+      this.scene.add(mesh);
+
+      this._particles.push({
+        mesh,
+        mat,
+        vx: (Math.random() - 0.5) * (isSmoke ? 0.35 : 1.15),
+        vy: isSmoke ? 0.72 + Math.random() * 0.45 : 0.95 + Math.random() * 0.65,
+        vz: (Math.random() - 0.5) * (isSmoke ? 0.35 : 1.15),
+        age: 0,
+        maxAge: isSmoke ? 1.15 : 0.78,
+        isSmoke,
+      });
+    }
+  }
+
+  _spawnBellSparkles(x, z) {
+    if (!this.scene) return;
+    for (let i = 0; i < 10; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0xffd27a : 0xfff7df,
+        transparent: true,
+        opacity: 0.95,
+      });
+      const mesh = new THREE.Mesh(this._particleGeo, mat);
+      mesh.position.set(x, 0.28, z);
+      mesh.scale.setScalar(0.75);
+      this.scene.add(mesh);
+      const ang = (i / 10) * Math.PI * 2;
+      this._particles.push({
+        mesh,
+        mat,
+        vx: Math.cos(ang) * 0.95,
+        vy: 1.05 + Math.random() * 0.45,
+        vz: Math.sin(ang) * 0.95,
+        age: 0,
+        maxAge: 0.75,
+        isSmoke: false,
+      });
+    }
+  }
+
+  triggerPoke(day) {
+    const entry = this.cells.get(day);
+    if (!entry || !entry.opened) return;
+    entry.animator.nudge(1.15);
+    this._glowPulseTimers.set(day, 0.75);
+    this._spawnPokeParticles(entry);
+    this.onDayPoked?.({ day, meta: entry.meta });
+  }
+
+  triggerDay(day, { source = 'click', silentNote = false } = {}) {
+    const entry = this.cells.get(day);
+    if (!entry) return false;
+
+    if (!entry.meta.implemented) {
+      entry.animator.nudge(0.95);
+      this.onSealedTap?.({ day, meta: entry.meta, source });
+      return false;
+    }
+
+    if (entry.opened) {
+      if (source === 'click') {
+        this.triggerPoke(day);
+      }
+      return true;
+    }
+
+    entry.opened = true;
+    entry.animator.setTargetPopped(true, false);
+    this.openedDays.add(day);
+    saveAdventState(this.openedDays, this.collectedBells);
+
+    if (day === FEATURED_TODAY_DAY && this._day4Beacon) {
+      this._day4Beacon.group.visible = false;
+    }
+
+    this._glowPulseTimers.set(day, 0.85);
+    this._syncLanternLights();
+    this.onDayOpened?.({ day, meta: entry.meta, source, silentNote });
+    return true;
+  }
+
+  checkTravelerInteractions(worldPos) {
+    if (!this._assetsLoaded || !worldPos) return;
+
+    // 1. Check golden bell collection
+    for (const bell of this._bells) {
+      if (bell.collected) continue;
+      const dist = Math.hypot(worldPos.x - bell.x, worldPos.z - bell.z);
+      if (dist <= BELL_PICKUP_RADIUS) {
+        bell.collected = true;
+        bell.group.visible = false;
+        this.collectedBells.add(bell.id);
+        saveAdventState(this.openedDays, this.collectedBells);
+        this._spawnBellSparkles(bell.x, bell.z);
+        this.onBellCollected?.({
+          id: bell.id,
+          label: bell.label,
+          count: this.collectedBells.size,
+          total: BELL_SPAWNS.length,
+        });
+      }
+    }
+
+    // 2. Check tile stepping trigger
+    const dayMeta = getDayAtWorld(worldPos.x, worldPos.z);
+    if (!dayMeta) {
+      this._lastSteppedDay = null;
+      return;
+    }
+
+    const dx = worldPos.x - dayMeta.worldX;
+    const dz = worldPos.z - dayMeta.worldZ;
+    if (Math.hypot(dx, dz) > STEP_TRIGGER_RADIUS) {
+      return;
+    }
+
+    if (this._lastSteppedDay === dayMeta.day) {
+      return;
+    }
+    this._lastSteppedDay = dayMeta.day;
+
+    const entry = this.cells.get(dayMeta.day);
+    if (!entry) return;
+
+    if (entry.meta.implemented && !entry.opened) {
+      this.triggerDay(dayMeta.day, { source: 'step' });
+    } else if (!entry.meta.implemented) {
+      this.triggerDay(dayMeta.day, { source: 'step' });
+    }
+  }
+
+  resetProgress() {
+    const fresh = resetAdventStateToIntro();
+    this.openedDays = new Set();
+    this.collectedBells = fresh.collectedBells;
+    this._lastSteppedDay = null;
+    this._glowPulseTimers.clear();
+
+    for (const entry of this.cells.values()) {
+      entry.opened = false;
+      entry.animator.setTargetPopped(false, false);
+    }
+
+    if (this._day4Beacon) {
+      this._day4Beacon.group.visible = true;
+    }
+
+    for (const bell of this._bells) {
+      bell.collected = false;
+      bell.group.visible = true;
+    }
+
+    this._syncLanternLights();
+    this._scheduleIntroPopups([1, 2, 3]);
+  }
+
+  _syncLanternLights() {
+    let lightIdx = 0;
+    for (const entry of this.cells.values()) {
+      if (lightIdx >= LANTERN_POOL_SIZE) break;
+      if (entry.opened && entry.lanternObject) {
+        entry.group.updateMatrixWorld(true);
+        entry.lanternObject.getWorldPosition(_tmpVec3);
+        const light = this.lanternLights[lightIdx];
+        light.position.set(_tmpVec3.x, Math.max(0.45, _tmpVec3.y + 0.14), _tmpVec3.z);
+        light.intensity = LANTERN_INTENSITY;
+        light.visible = true;
+        lightIdx += 1;
+      }
+    }
+    for (let i = lightIdx; i < LANTERN_POOL_SIZE; i++) {
+      this.lanternLights[i].intensity = 0;
+      this.lanternLights[i].visible = false;
+    }
+  }
+
+  update(dt) {
+    if (!this._assetsLoaded) return;
+    const safeDt = Math.min(Math.max(dt || 0, 0), 0.05);
+
+    // 1. Staggered intro pop-ups for Day 1-3
+    if (this._introQueue.length > 0) {
+      this._introElapsed += safeDt;
+      while (this._introQueue.length > 0 && this._introElapsed >= this._introQueue[0].delay) {
+        const next = this._introQueue.shift();
+        this.triggerDay(next.day, { source: 'intro', silentNote: true });
+      }
+    }
+
+    // 2. Day 4 highlight beacon animation
+    this._beaconClock += safeDt;
+    if (this._day4Beacon && this._day4Beacon.group.visible) {
+      const pulse = 0.5 + 0.5 * Math.sin(this._beaconClock * 3.6);
+      this._day4Beacon.ring.scale.setScalar(0.95 + pulse * 0.08);
+      this._day4Beacon.ringMat.opacity = 0.52 + pulse * 0.42;
+      this._day4Beacon.star.position.y = 0.34 + Math.sin(this._beaconClock * 2.8) * 0.07;
+      this._day4Beacon.star.rotation.y += safeDt * 1.8;
+    }
+
+    // 3. Collectible golden bells idle bob & spin
+    for (let i = 0; i < this._bells.length; i++) {
+      const b = this._bells[i];
+      if (b.collected) continue;
+      b.bellBody.rotation.y += safeDt * 2.1;
+      b.bellBody.position.y = 0.24 + Math.sin(this._beaconClock * 3.2 + i * 1.4) * 0.05;
+      b.haloMat.opacity = 0.45 + 0.3 * Math.sin(this._beaconClock * 3.8 + i);
+    }
+
+    // 4. Glow pulse decay on poked / newly opened tiles
+    for (const [day, remaining] of this._glowPulseTimers) {
+      const next = remaining - safeDt;
+      const mat = this.glowMaterials.get(day);
+      if (next <= 0) {
+        this._glowPulseTimers.delete(day);
+        if (mat) mat.emissiveIntensity = 1.9;
+      } else {
+        this._glowPulseTimers.set(day, next);
+        if (mat) {
+          const twinkle = 0.5 + 0.5 * Math.sin(next * 24.0);
+          mat.emissiveIntensity = 1.9 + (next / 0.85) * (1.2 + twinkle * 0.8);
+        }
+      }
+    }
+
+    // 5. Paper smoke / sparkle particles
+    for (let i = this._particles.length - 1; i >= 0; i--) {
+      const p = this._particles[i];
+      p.age += safeDt;
+      if (p.age >= p.maxAge) {
+        this.scene?.remove(p.mesh);
+        p.mat.dispose();
+        this._particles.splice(i, 1);
+        continue;
+      }
+      const t = p.age / p.maxAge;
+      p.mesh.position.x += p.vx * safeDt;
+      p.mesh.position.y += p.vy * safeDt;
+      p.mesh.position.z += p.vz * safeDt;
+      if (!p.isSmoke) {
+        p.vy -= 1.8 * safeDt;
+      }
+      p.mesh.rotation.x += safeDt * 2.2;
+      p.mesh.rotation.y += safeDt * 1.7;
+      p.mesh.scale.setScalar(p.isSmoke ? 0.9 + t * 0.7 : 0.8 * (1 - t * 0.7));
+      p.mat.opacity = Math.max(0, (1 - t) * 0.92);
+    }
+
+    // 6. Update tile fold animators & pooled lights
+    let anyPopped = false;
+    for (const entry of this.cells.values()) {
+      entry.animator.update(safeDt);
+      if (entry.opened) anyPopped = true;
+    }
+    if (anyPopped) {
+      this._syncLanternLights();
+    }
+  }
+}

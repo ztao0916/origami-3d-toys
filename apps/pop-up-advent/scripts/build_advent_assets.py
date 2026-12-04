@@ -1,0 +1,615 @@
+import bpy
+import bmesh
+import math
+import os
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEX_DIR = os.path.join(BASE_DIR, "public", "assets", "textures")
+OUT_DIR = os.path.join(BASE_DIR, "public", "assets", "models")
+os.makedirs(OUT_DIR, exist_ok=True)
+
+
+def clear_scene():
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for col in list(bpy.data.collections):
+        bpy.data.collections.remove(col)
+    for datablocks in (
+        bpy.data.meshes,
+        bpy.data.materials,
+        bpy.data.lights,
+        bpy.data.cameras,
+        bpy.data.actions,
+    ):
+        for item in list(datablocks):
+            datablocks.remove(item)
+
+
+def load_image_cached(filepath, colorspace="sRGB"):
+    name = os.path.basename(filepath)
+    if name in bpy.data.images:
+        img = bpy.data.images[name]
+    else:
+        img = bpy.data.images.load(filepath)
+    img.colorspace_settings.name = colorspace
+    return img
+
+
+def make_paper_material(
+    name,
+    hex_rgb,
+    roughness=0.93,
+    metallic=0.0,
+    emission_rgb=None,
+    emission_strength=0.0,
+    normal_strength=0.55,
+):
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    out.location = (600, 0)
+
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (280, 0)
+    bsdf.inputs["Roughness"].default_value = roughness
+    if "Metallic" in bsdf.inputs:
+        bsdf.inputs["Metallic"].default_value = metallic
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.14
+
+    def srgb_to_lin(c):
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    r = ((hex_rgb >> 16) & 0xFF) / 255.0
+    g = ((hex_rgb >> 8) & 0xFF) / 255.0
+    b = (hex_rgb & 0xFF) / 255.0
+    lin_col = (srgb_to_lin(r), srgb_to_lin(g), srgb_to_lin(b), 1.0)
+
+    vcol = nodes.new("ShaderNodeVertexColor")
+    vcol.location = (-450, 220)
+    vcol.layer_name = "Col"
+
+    tex_coord = nodes.new("ShaderNodeTexCoord")
+    tex_coord.location = (-750, 0)
+
+    albedo_path = os.path.join(TEX_DIR, "tex_cardstock_fiber_albedo.png")
+    tex_alb = nodes.new("ShaderNodeTexImage")
+    tex_alb.location = (-450, 0)
+    if os.path.exists(albedo_path):
+        tex_alb.image = load_image_cached(albedo_path, "sRGB")
+    links.new(tex_coord.outputs["UV"], tex_alb.inputs["Vector"])
+
+    mix_tint = nodes.new("ShaderNodeMix")
+    mix_tint.data_type = "RGBA"
+    mix_tint.blend_type = "MULTIPLY"
+    mix_tint.inputs["Factor"].default_value = 1.0
+    mix_tint.location = (-160, 120)
+    mix_tint.inputs[6].default_value = lin_col
+    links.new(tex_alb.outputs["Color"], mix_tint.inputs[7])
+
+    mix_ao = nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.inputs["Factor"].default_value = 1.0
+    mix_ao.location = (60, 140)
+    links.new(mix_tint.outputs[2], mix_ao.inputs[6])
+    links.new(vcol.outputs["Color"], mix_ao.inputs[7])
+    links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
+
+    norm_path = os.path.join(TEX_DIR, "tex_cardstock_fiber_normal.png")
+    if os.path.exists(norm_path):
+        tex_norm = nodes.new("ShaderNodeTexImage")
+        tex_norm.location = (-450, -260)
+        tex_norm.image = load_image_cached(norm_path, "Non-Color")
+        links.new(tex_coord.outputs["UV"], tex_norm.inputs["Vector"])
+
+        nmap = nodes.new("ShaderNodeNormalMap")
+        nmap.location = (-120, -260)
+        nmap.inputs["Strength"].default_value = normal_strength
+        links.new(tex_norm.outputs["Color"], nmap.inputs["Color"])
+        links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+
+    if emission_rgb is not None and emission_strength > 0.0:
+        er = ((emission_rgb >> 16) & 0xFF) / 255.0
+        eg = ((emission_rgb >> 8) & 0xFF) / 255.0
+        eb = (emission_rgb & 0xFF) / 255.0
+        if "Emission Color" in bsdf.inputs:
+            bsdf.inputs["Emission Color"].default_value = (
+                srgb_to_lin(er),
+                srgb_to_lin(eg),
+                srgb_to_lin(eb),
+                1.0,
+            )
+            bsdf.inputs["Emission Strength"].default_value = emission_strength
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def init_christmas_palette():
+    return {
+        "edge": make_paper_material("Mat_PaperEdge", 0xEDE1CB, roughness=0.96, normal_strength=0.35),
+        "snow": make_paper_material("Mat_SnowPaper", 0xF5F0E6, roughness=0.94),
+        "snow_cool": make_paper_material("Mat_SnowCool", 0xE2E7EE, roughness=0.94),
+        "pine_dark": make_paper_material("Mat_PineDark", 0x244A35, roughness=0.93),
+        "pine_mid": make_paper_material("Mat_PineMid", 0x3A6B4F, roughness=0.93),
+        "pine_light": make_paper_material("Mat_PineLight", 0x568B67, roughness=0.92),
+        "red": make_paper_material("Mat_ChristmasRed", 0xB8332A, roughness=0.91),
+        "red_dark": make_paper_material("Mat_CrimsonDark", 0x8C231D, roughness=0.92),
+        "wood": make_paper_material("Mat_WoodPaper", 0x7A5337, roughness=0.94),
+        "wood_warm": make_paper_material("Mat_WoodWarm", 0x9F7148, roughness=0.93),
+        "stone": make_paper_material("Mat_StonePaper", 0xC4BCAE, roughness=0.95),
+        "copper": make_paper_material("Mat_CopperPaper", 0xC67B43, roughness=0.68, metallic=0.12),
+        "gold_foil": make_paper_material("Mat_GoldFoil", 0xE5B44B, roughness=0.52, metallic=0.18, normal_strength=0.3),
+        "lantern_glow": make_paper_material(
+            "Mat_LanternGlow",
+            0xFFD27A,
+            roughness=0.72,
+            emission_rgb=0xFFAE3D,
+            emission_strength=1.9,
+            normal_strength=0.2,
+        ),
+    }
+
+
+def _apply_uv_and_ao(bm, ao_bottom=0.72, ao_top=1.0, uv_scale=0.85, cap_normal_axis="z"):
+    bm.faces.ensure_lookup_table()
+    color_layer = bm.loops.layers.color.verify()
+    uv_layer = bm.loops.layers.uv.verify()
+
+    zs = [v.co.z for v in bm.verts]
+    ys = [v.co.y for v in bm.verts]
+    min_z, max_z = min(zs), max(zs)
+    min_y, max_y = min(ys), max(ys)
+    span_z = max(1e-4, max_z - min_z)
+    span_y = max(1e-4, max_y - min_y)
+
+    for f in bm.faces:
+        if cap_normal_axis == "z":
+            is_cap = abs(f.normal.z) > 0.65
+        else:
+            is_cap = abs(f.normal.y) > 0.65
+        f.material_index = 0 if is_cap else 1
+        for loop in f.loops:
+            co = loop.vert.co
+            if cap_normal_axis == "z":
+                loop[uv_layer].uv = (co.x * uv_scale + 0.5, co.y * uv_scale + 0.5)
+                t = (co.y - min_y) / span_y
+            else:
+                loop[uv_layer].uv = (co.x * uv_scale + 0.5, co.z * uv_scale + 0.5)
+                t = (co.z - min_z) / span_z
+            ao = ao_bottom + (ao_top - ao_bottom) * (max(0.0, min(1.0, t)) ** 0.72)
+            loop[color_layer] = (ao, ao, ao, 1.0)
+
+
+def create_extruded_card(
+    name,
+    poly_2d,
+    thickness,
+    mat_face,
+    mat_edge,
+    ao_bottom=0.70,
+    ao_top=1.0,
+    bevel_width=0.004,
+    uv_scale=0.9,
+):
+    bm = bmesh.new()
+    verts_bot = [bm.verts.new((x, y, -thickness * 0.5)) for (x, y) in poly_2d]
+    bm.verts.ensure_lookup_table()
+    f_bot = bm.faces.new(list(reversed(verts_bot)))
+    res = bmesh.ops.extrude_face_region(bm, geom=[f_bot])
+    ext_verts = [e for e in res["geom"] if isinstance(e, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, verts=ext_verts, vec=(0.0, 0.0, thickness))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
+    if bevel_width > 0:
+        try:
+            bmesh.ops.bevel(
+                bm,
+                geom=list(bm.edges),
+                offset=bevel_width,
+                offset_type="OFFSET",
+                segments=1,
+                profile=0.5,
+                affect="EDGES",
+            )
+        except Exception:
+            pass
+
+    _apply_uv_and_ao(bm, ao_bottom=ao_bottom, ao_top=ao_top, uv_scale=uv_scale, cap_normal_axis="z")
+
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.data.materials.append(mat_face)
+    obj.data.materials.append(mat_edge)
+    return obj
+
+
+def stand_upright(obj, z_offset=0.0):
+    for v in obj.data.vertices:
+        x, y, z = v.co.x, v.co.y, v.co.z
+        v.co.x = x
+        v.co.y = -z
+        v.co.z = y + z_offset
+    obj.data.update()
+
+
+def make_beveled_box(
+    name,
+    sx,
+    sy,
+    sz,
+    mat_face,
+    mat_edge,
+    origin_bottom=True,
+    bevel_width=0.005,
+    ao_bottom=0.74,
+    ao_top=1.0,
+):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co.x *= sx
+        v.co.y *= sy
+        v.co.z *= sz
+        if origin_bottom:
+            v.co.z += sz * 0.5
+
+    if bevel_width > 0 and min(sx, sy, sz) > bevel_width * 3.0:
+        bmesh.ops.bevel(
+            bm,
+            geom=list(bm.edges),
+            offset=bevel_width,
+            offset_type="OFFSET",
+            segments=1,
+            profile=0.5,
+            affect="EDGES",
+        )
+
+    _apply_uv_and_ao(bm, ao_bottom=ao_bottom, ao_top=ao_top, uv_scale=0.9, cap_normal_axis="y")
+
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.data.materials.append(mat_face)
+    obj.data.materials.append(mat_edge)
+    return obj
+
+
+def create_empty(name, col, parent=None, loc=(0.0, 0.0, 0.0), rot=(0.0, 0.0, 0.0)):
+    emp = bpy.data.objects.new(name, None)
+    emp.empty_display_type = "PLAIN_AXES"
+    emp.empty_display_size = 0.12
+    emp.location = loc
+    emp.rotation_euler = rot
+    if parent:
+        emp.parent = parent
+    col.objects.link(emp)
+    return emp
+
+
+def link_obj(obj, col, parent, loc=(0.0, 0.0, 0.0), rot=(0.0, 0.0, 0.0)):
+    obj.parent = parent
+    obj.location = loc
+    obj.rotation_euler = rot
+    col.objects.link(obj)
+    return obj
+
+
+def add_fold_tab(name, col, parent, loc, rot_z, pal):
+    tab = make_beveled_box(name, 0.16, 0.08, 0.012, pal["snow"], pal["edge"], origin_bottom=True, bevel_width=0.002)
+    return link_obj(tab, col, parent, loc=loc, rot=(0.0, 0.0, rot_z))
+
+
+def build_snow_mound_plate(name, col, parent, loc, rx, ry, height, pal):
+    pts = []
+    segs = 14
+    for i in range(segs):
+        a = (i / segs) * math.pi * 2.0
+        w = 1.0 + 0.12 * math.sin(a * 3.0) + 0.06 * math.cos(a * 5.0)
+        pts.append((math.cos(a) * rx * w, math.sin(a) * ry * w))
+    plate = create_extruded_card(name, pts, height, pal["snow"], pal["edge"], ao_bottom=0.78, ao_top=1.0, bevel_width=0.004)
+    # Lay flat on ground
+    for v in plate.data.vertices:
+        v.co.z += height * 0.5
+    plate.data.update()
+    return link_obj(plate, col, parent, loc=loc)
+
+
+def build_layered_origami_pine(prefix, col, parent, scale, pal, with_lights=True):
+    # Cross-slotted interlocking kirigami pine silhouette (two perpendicular cards + snow boughs)
+    pts = [
+        (-0.07 * scale, 0.0),
+        (0.07 * scale, 0.0),
+        (0.06 * scale, 0.14 * scale),
+        (0.42 * scale, 0.16 * scale),
+        (0.20 * scale, 0.42 * scale),
+        (0.34 * scale, 0.44 * scale),
+        (0.14 * scale, 0.70 * scale),
+        (0.25 * scale, 0.72 * scale),
+        (0.08 * scale, 0.94 * scale),
+        (0.15 * scale, 0.96 * scale),
+        (0.0, 1.18 * scale),
+        (-0.15 * scale, 0.96 * scale),
+        (-0.08 * scale, 0.94 * scale),
+        (-0.25 * scale, 0.72 * scale),
+        (-0.14 * scale, 0.70 * scale),
+        (-0.34 * scale, 0.44 * scale),
+        (-0.20 * scale, 0.42 * scale),
+        (-0.42 * scale, 0.16 * scale),
+        (-0.06 * scale, 0.14 * scale),
+    ]
+    for idx, (ang, mat) in enumerate([(0.0, pal["pine_dark"]), (math.pi * 0.5, pal["pine_mid"]), (math.pi * 0.25, pal["pine_light"])]):
+        card = create_extruded_card(f"{prefix}_Wing{idx}", pts, 0.024, mat, pal["edge"], ao_bottom=0.66, ao_top=1.0, bevel_width=0.003)
+        stand_upright(card)
+        link_obj(card, col, parent, rot=(0.0, 0.0, ang))
+
+    # Snow caps tucked onto upper bough tiers
+    for tier_idx, (ty, tw) in enumerate([(0.44 * scale, 0.31 * scale), (0.72 * scale, 0.22 * scale), (0.96 * scale, 0.13 * scale)]):
+        snow_pts = [
+            (-tw, 0.0),
+            (tw, 0.0),
+            (tw * 0.55, 0.085 * scale),
+            (0.0, 0.14 * scale),
+            (-tw * 0.55, 0.085 * scale),
+        ]
+        for ang in (0.0, math.pi * 0.5):
+            sc = create_extruded_card(f"{prefix}_Snow_{tier_idx}_{int(ang*10)}", snow_pts, 0.028, pal["snow"], pal["edge"], bevel_width=0.003)
+            stand_upright(sc)
+            link_obj(sc, col, parent, loc=(0.0, 0.0, ty), rot=(0.0, 0.0, ang))
+
+    if with_lights:
+        # Origami 4-point star topper
+        star_pts = [
+            (0.0, 0.13 * scale),
+            (0.035 * scale, 0.035 * scale),
+            (0.12 * scale, 0.0),
+            (0.035 * scale, -0.035 * scale),
+            (0.0, -0.13 * scale),
+            (-0.035 * scale, -0.035 * scale),
+            (-0.12 * scale, 0.0),
+            (-0.035 * scale, 0.035 * scale),
+        ]
+        star = create_extruded_card(f"{prefix}_Lantern_Star", star_pts, 0.026, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.002)
+        stand_upright(star)
+        link_obj(star, col, parent, loc=(0.0, 0.0, 1.24 * scale))
+
+        # Fairy light baubles
+        bulb_locs = [
+            (0.28 * scale, 0.06, 0.25 * scale),
+            (-0.26 * scale, -0.06, 0.30 * scale),
+            (0.06, 0.24 * scale, 0.52 * scale),
+            (-0.18 * scale, 0.14 * scale, 0.62 * scale),
+            (0.16 * scale, -0.14 * scale, 0.80 * scale),
+            (-0.08 * scale, -0.12 * scale, 0.92 * scale),
+        ]
+        for b_i, bloc in enumerate(bulb_locs):
+            bulb = make_beveled_box(f"{prefix}_FairyLight_{b_i}", 0.055, 0.055, 0.055, pal["lantern_glow"], pal["gold_foil"], origin_bottom=False, bevel_width=0.006)
+            link_obj(bulb, col, parent, loc=bloc)
+
+
+def build_day1_snow_pine():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day1_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day1", col)
+
+    mound_h = create_empty("Hinge_Fold_SnowMound", col, parent=root, loc=(0.0, 0.0, 0.02))
+    build_snow_mound_plate("D1_MoundA", col, mound_h, (0.0, 0.0, 0.0), 0.72, 0.66, 0.035, pal)
+    build_snow_mound_plate("D1_MoundB", col, mound_h, (-0.28, -0.22, 0.025), 0.36, 0.32, 0.035, pal)
+
+    tree_h = create_empty("Hinge_Fold_PineMain", col, parent=root, loc=(0.02, 0.04, 0.025))
+    build_layered_origami_pine("D1_MainTree", col, tree_h, 1.08, pal, with_lights=True)
+    add_fold_tab("D1_TabA", col, tree_h, (0.0, 0.09, 0.0), 0.0, pal)
+
+    side_h = create_empty("Hinge_Fold_PineSide", col, parent=root, loc=(-0.48, -0.22, 0.025))
+    build_layered_origami_pine("D1_SideTree", col, side_h, 0.56, pal, with_lights=False)
+
+    # Small red & gold gift parcel tucked under the main pine
+    gift_h = create_empty("Hinge_Fold_MiniParcel", col, parent=root, loc=(0.42, -0.26, 0.025), rot=(0.0, 0.0, 0.32))
+    link_obj(make_beveled_box("D1_ParcelBox", 0.24, 0.22, 0.18, pal["red"], pal["edge"], bevel_width=0.006), col, gift_h)
+    link_obj(make_beveled_box("D1_ParcelRibA", 0.255, 0.048, 0.19, pal["gold_foil"], pal["gold_foil"], bevel_width=0.003), col, gift_h)
+    link_obj(make_beveled_box("D1_ParcelRibB", 0.048, 0.235, 0.19, pal["gold_foil"], pal["gold_foil"], bevel_width=0.003), col, gift_h)
+
+    return col, root
+
+
+def build_day2_mulled_wine_stall():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day2_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day2", col)
+
+    # Timber & stone counter booth
+    stall_h = create_empty("Hinge_Fold_StallCounter", col, parent=root, loc=(0.0, -0.04, 0.025))
+    link_obj(make_beveled_box("D2_Plinth", 1.12, 0.66, 0.05, pal["stone"], pal["edge"], bevel_width=0.005), col, stall_h)
+    link_obj(make_beveled_box("D2_CounterBody", 0.98, 0.46, 0.38, pal["wood"], pal["edge"], bevel_width=0.007), col, stall_h, loc=(0.0, 0.0, 0.05))
+    # Front decorative wood planks
+    for px in (-0.32, 0.0, 0.32):
+        link_obj(make_beveled_box(f"D2_Plank_{px:.2f}", 0.28, 0.03, 0.34, pal["wood_warm"], pal["edge"], bevel_width=0.004), col, stall_h, loc=(px, -0.24, 0.07))
+    # Snow-dusted counter ledge
+    link_obj(make_beveled_box("D2_CounterTop", 1.06, 0.54, 0.045, pal["snow"], pal["edge"], bevel_width=0.006), col, stall_h, loc=(0.0, -0.02, 0.43))
+
+    # Copper mulled wine cauldron + glowing hearth + mugs
+    link_obj(make_beveled_box("D2_Cauldron", 0.22, 0.22, 0.17, pal["copper"], pal["edge"], bevel_width=0.012), col, stall_h, loc=(-0.22, -0.02, 0.475))
+    link_obj(make_beveled_box("D2_SteamAnchor", 0.06, 0.06, 0.04, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.004), col, stall_h, loc=(-0.22, -0.02, 0.65))
+    for mx in (0.12, 0.26):
+        link_obj(make_beveled_box(f"D2_Mug_{mx:.2f}", 0.075, 0.075, 0.095, pal["red"], pal["edge"], bevel_width=0.006), col, stall_h, loc=(mx, -0.08, 0.475))
+
+    # Signboard beside stall
+    sign_h = create_empty("Hinge_Fold_MenuSign", col, parent=root, loc=(0.64, -0.32, 0.025), rot=(0.0, 0.0, -0.25))
+    link_obj(make_beveled_box("D2_SignPost", 0.05, 0.04, 0.38, pal["wood"], pal["edge"], bevel_width=0.004), col, sign_h)
+    link_obj(make_beveled_box("D2_SignBoard", 0.26, 0.03, 0.20, pal["pine_dark"], pal["gold_foil"], bevel_width=0.004), col, sign_h, loc=(0.0, 0.0, 0.24))
+
+    # Striped red & snow canopy + timber support posts + hanging lanterns
+    canopy_h = create_empty("Hinge_Fold_Canopy", col, parent=root, loc=(0.0, 0.06, 0.025))
+    for sx in (-0.46, 0.46):
+        for sy in (-0.24, 0.16):
+            link_obj(make_beveled_box(f"D2_Post_{sx:.2f}_{sy:.2f}", 0.065, 0.065, 0.88, pal["wood"], pal["edge"], bevel_width=0.004), col, canopy_h, loc=(sx, sy, 0.05))
+    # Backboard banner
+    link_obj(make_beveled_box("D2_BackWall", 0.94, 0.036, 0.42, pal["pine_mid"], pal["edge"], bevel_width=0.004), col, canopy_h, loc=(0.0, 0.18, 0.46))
+
+    # Striped sloped paper awning
+    stripe_count = 7
+    stripe_w = 1.16 / stripe_count
+    for i in range(stripe_count):
+        sx = -0.58 + stripe_w * (i + 0.5)
+        s_mat = pal["red"] if i % 2 == 0 else pal["snow"]
+        stripe = make_beveled_box(f"D2_Awning_{i}", stripe_w - 0.004, 0.68, 0.045, s_mat, pal["edge"], origin_bottom=False, bevel_width=0.004)
+        link_obj(stripe, col, canopy_h, loc=(sx, -0.04, 0.94), rot=(math.radians(22), 0.0, 0.0))
+
+    # Twin warm glowing lanterns hanging under front awning eaves
+    for lx, lname in [(-0.32, "D2_Lantern_L"), (0.32, "D2_Lantern_R")]:
+        link_obj(make_beveled_box(f"{lname}_Cord", 0.02, 0.02, 0.10, pal["wood"], pal["edge"], bevel_width=0.002), col, canopy_h, loc=(lx, -0.28, 0.72))
+        link_obj(make_beveled_box(lname, 0.11, 0.11, 0.13, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.006), col, canopy_h, loc=(lx, -0.28, 0.60))
+
+    return col, root
+
+
+def _add_ribbon_bow(prefix, col, parent, z_top, size, mat_rib, pal):
+    # Crossed vertical ribbons + folded 4-petal origami bow
+    link_obj(make_beveled_box(f"{prefix}_RibX", size[0] + 0.018, 0.055, size[2] + 0.014, mat_rib, pal["edge"], bevel_width=0.003), col, parent)
+    link_obj(make_beveled_box(f"{prefix}_RibY", 0.055, size[1] + 0.018, size[2] + 0.014, mat_rib, pal["edge"], bevel_width=0.003), col, parent)
+    for b_i, rot_z in enumerate([0.45, -0.45, math.pi + 0.45, math.pi - 0.45]):
+        loop_pts = [(0.0, 0.0), (0.11, 0.045), (0.12, 0.105), (0.04, 0.08)]
+        petal = create_extruded_card(f"{prefix}_Bow_{b_i}", loop_pts, 0.018, mat_rib, pal["edge"], bevel_width=0.002)
+        stand_upright(petal)
+        link_obj(petal, col, parent, loc=(0.0, 0.0, z_top), rot=(0.0, 0.0, rot_z))
+
+
+def build_day3_gifts_and_tree():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day3_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day3", col)
+
+    # Large red & gold gift box
+    g1_h = create_empty("Hinge_Fold_GiftLarge", col, parent=root, loc=(-0.20, -0.14, 0.025), rot=(0.0, 0.0, 0.24))
+    link_obj(make_beveled_box("D3_Gift1_Box", 0.46, 0.44, 0.36, pal["red"], pal["edge"], bevel_width=0.008), col, g1_h)
+    link_obj(make_beveled_box("D3_Gift1_Lid", 0.50, 0.48, 0.08, pal["red_dark"], pal["edge"], bevel_width=0.006), col, g1_h, loc=(0.0, 0.0, 0.32))
+    _add_ribbon_bow("D3_Gift1", col, g1_h, 0.405, (0.50, 0.48, 0.40), pal["gold_foil"], pal)
+
+    # Medium pine-green gift box + stacked ivory parcel
+    g2_h = create_empty("Hinge_Fold_GiftStack", col, parent=root, loc=(0.36, -0.18, 0.025), rot=(0.0, 0.0, -0.32))
+    link_obj(make_beveled_box("D3_Gift2_Box", 0.38, 0.36, 0.26, pal["pine_mid"], pal["edge"], bevel_width=0.007), col, g2_h)
+    _add_ribbon_bow("D3_Gift2", col, g2_h, 0.265, (0.38, 0.36, 0.26), pal["red"], pal)
+
+    # Stacked top parcel
+    top_box = make_beveled_box("D3_Gift3_Box", 0.24, 0.24, 0.18, pal["snow"], pal["edge"], bevel_width=0.006)
+    link_obj(top_box, col, g2_h, loc=(0.0, 0.0, 0.265), rot=(0.0, 0.0, 0.42))
+    link_obj(make_beveled_box("D3_Gift3_Rib", 0.255, 0.045, 0.19, pal["red"], pal["edge"], bevel_width=0.003), col, g2_h, loc=(0.0, 0.0, 0.265), rot=(0.0, 0.0, 0.42))
+
+    # Petite festive fir tree standing behind the gift pile
+    fir_h = create_empty("Hinge_Fold_GiftTree", col, parent=root, loc=(0.06, 0.28, 0.025))
+    build_layered_origami_pine("D3_MiniFir", col, fir_h, 0.82, pal, with_lights=True)
+
+    return col, root
+
+
+def build_day4_snow_log_cabin():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day4_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day4", col)
+
+    cabin_h = create_empty("Hinge_Fold_LogCabin", col, parent=root, loc=(-0.06, 0.0, 0.025))
+    # Stone foundation plinth
+    link_obj(make_beveled_box("D4_Plinth", 1.04, 0.84, 0.07, pal["stone"], pal["edge"], bevel_width=0.006), col, cabin_h)
+    # Main log cabin core
+    link_obj(make_beveled_box("D4_Walls", 0.92, 0.72, 0.48, pal["wood"], pal["edge"], bevel_width=0.007), col, cabin_h, loc=(0.0, 0.0, 0.07))
+
+    # Layered horizontal log-beam ribs on front/back/sides
+    for lz in (0.14, 0.26, 0.38, 0.49):
+        link_obj(make_beveled_box(f"D4_LogFront_{lz:.2f}", 0.98, 0.76, 0.05, pal["wood_warm"], pal["edge"], bevel_width=0.006), col, cabin_h, loc=(0.0, 0.0, lz))
+
+    # Front & back triangular gable walls
+    gable_pts = [(-0.46, 0.0), (0.46, 0.0), (0.0, 0.38)]
+    for gy, gname in [(-0.36, "D4_GableFront"), (0.36, "D4_GableBack")]:
+        gb = create_extruded_card(gname, gable_pts, 0.036, pal["wood"], pal["edge"], bevel_width=0.003)
+        stand_upright(gb)
+        link_obj(gb, col, cabin_h, loc=(0.0, gy, 0.55))
+
+    # Thick beveled snowy gable roof panels + crimson fascia trim
+    for side, rz, lx in [("L", math.radians(-37), -0.28), ("R", math.radians(37), 0.28)]:
+        roof = make_beveled_box(f"D4_Roof_{side}", 0.68, 0.92, 0.065, pal["snow"], pal["edge"], origin_bottom=False, bevel_width=0.008)
+        link_obj(roof, col, cabin_h, loc=(lx, 0.0, 0.74), rot=(0.0, rz, 0.0))
+        trim = make_beveled_box(f"D4_RoofTrim_{side}", 0.69, 0.94, 0.025, pal["red"], pal["edge"], origin_bottom=False, bevel_width=0.003)
+        link_obj(trim, col, cabin_h, loc=(lx, 0.0, 0.705), rot=(0.0, rz, 0.0))
+
+    # Ridge snow cap
+    link_obj(make_beveled_box("D4_RidgeCap", 0.12, 0.94, 0.06, pal["snow"], pal["edge"], bevel_width=0.008), col, cabin_h, loc=(0.0, 0.0, 0.93))
+
+    # Glowing front doorway + mullioned windows (cross frames over warm glowing glass)
+    link_obj(make_beveled_box("D4_Lantern_Door", 0.20, 0.035, 0.30, pal["lantern_glow"], pal["wood"], bevel_width=0.004), col, cabin_h, loc=(0.0, -0.385, 0.09))
+    link_obj(make_beveled_box("D4_DoorCanopy", 0.28, 0.14, 0.04, pal["snow"], pal["edge"], bevel_width=0.005), col, cabin_h, loc=(0.0, -0.43, 0.39))
+
+    for wx, wname in [(-0.28, "D4_WinL"), (0.28, "D4_WinR")]:
+        link_obj(make_beveled_box(f"{wname}_Lantern", 0.17, 0.035, 0.17, pal["lantern_glow"], pal["wood"], bevel_width=0.003), col, cabin_h, loc=(wx, -0.385, 0.24))
+        # Cross window mullions
+        link_obj(make_beveled_box(f"{wname}_MullV", 0.022, 0.045, 0.17, pal["wood"], pal["edge"], bevel_width=0.002), col, cabin_h, loc=(wx, -0.39, 0.24))
+        link_obj(make_beveled_box(f"{wname}_MullH", 0.17, 0.045, 0.022, pal["wood"], pal["edge"], bevel_width=0.002), col, cabin_h, loc=(wx, -0.39, 0.315))
+
+    # Side glowing mullioned windows
+    for sx, sname in [(-0.495, "D4_SideWinL"), (0.495, "D4_SideWinR")]:
+        link_obj(make_beveled_box(f"{sname}_Lantern", 0.035, 0.22, 0.18, pal["lantern_glow"], pal["wood"], bevel_width=0.003), col, cabin_h, loc=(sx, 0.0, 0.24))
+        link_obj(make_beveled_box(f"{sname}_Mull", 0.045, 0.024, 0.18, pal["wood"], pal["edge"], bevel_width=0.002), col, cabin_h, loc=(sx, 0.0, 0.24))
+
+    # Brick-red chimney + snow cap + Chimney_Top empty for paper smoke puffs
+    chim_h = create_empty("Hinge_Fold_Chimney", col, parent=root, loc=(0.24, 0.16, 0.025))
+    link_obj(make_beveled_box("D4_ChimneyShaft", 0.18, 0.18, 0.56, pal["red_dark"], pal["edge"], bevel_width=0.005), col, chim_h, loc=(0.0, 0.0, 0.56))
+    link_obj(make_beveled_box("D4_ChimneySnow", 0.22, 0.22, 0.055, pal["snow"], pal["edge"], bevel_width=0.006), col, chim_h, loc=(0.0, 0.0, 1.12))
+    create_empty("Chimney_Top", col, parent=chim_h, loc=(0.0, 0.0, 1.20))
+
+    # Snowy front pine & porch lamp
+    porch_h = create_empty("Hinge_Fold_PorchLamp", col, parent=root, loc=(0.56, -0.26, 0.025))
+    link_obj(make_beveled_box("D4_LampPost", 0.055, 0.055, 0.44, pal["pine_dark"], pal["edge"], bevel_width=0.004), col, porch_h)
+    link_obj(make_beveled_box("D4_Lantern_Porch", 0.11, 0.11, 0.12, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.006), col, porch_h, loc=(0.0, 0.0, 0.44))
+    link_obj(make_beveled_box("D4_LampCap", 0.14, 0.14, 0.04, pal["snow"], pal["edge"], bevel_width=0.005), col, porch_h, loc=(0.0, 0.0, 0.56))
+
+    return col, root
+
+
+def export_model(col, root, filename):
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in col.objects:
+        obj.select_set(True)
+    out_path = os.path.join(OUT_DIR, filename)
+    bpy.ops.export_scene.gltf(
+        filepath=out_path,
+        use_selection=True,
+        export_format="GLB",
+        export_yup=True,
+        export_apply=False,
+        export_animations=False,
+        export_materials="EXPORT",
+    )
+    print(f"Exported {filename}: {os.path.getsize(out_path)} bytes")
+
+
+def main():
+    builders = [
+        (build_day1_snow_pine, "advent_day1.glb"),
+        (build_day2_mulled_wine_stall, "advent_day2.glb"),
+        (build_day3_gifts_and_tree, "advent_day3.glb"),
+        (build_day4_snow_log_cabin, "advent_day4.glb"),
+    ]
+    for builder, fname in builders:
+        clear_scene()
+        col, root = builder()
+        export_model(col, root, fname)
+
+
+if __name__ == "__main__":
+    main()
