@@ -581,6 +581,85 @@ def build_day4_snow_log_cabin():
     return col, root
 
 
+def build_day5_gingerbread_bakery():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day5_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day5", col)
+
+    bakery_h = create_empty("Hinge_Fold_Bakery", col, parent=root, loc=(-0.06, 0.04, 0.025))
+
+    # Frosting wafer plinth & warm caramel gingerbread walls
+    link_obj(make_beveled_box("D5_Plinth", 1.08, 0.88, 0.07, pal["snow"], pal["edge"], bevel_width=0.006), col, bakery_h)
+    link_obj(make_beveled_box("D5_Walls", 0.94, 0.72, 0.48, pal["wood_warm"], pal["edge"], bevel_width=0.007), col, bakery_h, loc=(0.0, 0.0, 0.07))
+
+    # Dark cocoa foundation trim & icing corner pilasters
+    link_obj(make_beveled_box("D5_CocoaBase", 0.98, 0.76, 0.06, pal["wood"], pal["edge"], bevel_width=0.005), col, bakery_h, loc=(0.0, 0.0, 0.07))
+    for cx in (-0.46, 0.46):
+        for cy in (-0.35, 0.35):
+            link_obj(make_beveled_box(f"D5_IcingPost_{cx:.2f}_{cy:.2f}", 0.065, 0.065, 0.48, pal["snow"], pal["edge"], bevel_width=0.004), col, bakery_h, loc=(cx, cy, 0.07))
+
+    # Front & back triangular gingerbread gables
+    gable_pts = [(-0.47, 0.0), (0.47, 0.0), (0.0, 0.40)]
+    for gy, gname in [(-0.36, "D5_GableFront"), (0.36, "D5_GableBack")]:
+        gb = create_extruded_card(gname, gable_pts, 0.036, pal["wood_warm"], pal["edge"], bevel_width=0.003)
+        stand_upright(gb)
+        link_obj(gb, col, bakery_h, loc=(0.0, gy, 0.55))
+
+    # Thick royal-icing roof panels + peppermint red fascia trim
+    for side, rz, lx in [("L", math.radians(-38), -0.28), ("R", math.radians(38), 0.28)]:
+        roof = make_beveled_box(f"D5_Roof_{side}", 0.70, 0.94, 0.068, pal["snow"], pal["edge"], origin_bottom=False, bevel_width=0.008)
+        link_obj(roof, col, bakery_h, loc=(lx, 0.0, 0.75), rot=(0.0, rz, 0.0))
+        trim = make_beveled_box(f"D5_RoofTrim_{side}", 0.71, 0.96, 0.026, pal["red"], pal["edge"], origin_bottom=False, bevel_width=0.003)
+        link_obj(trim, col, bakery_h, loc=(lx, 0.0, 0.715), rot=(0.0, rz, 0.0))
+
+    # Icing ridge cap & rooftop gumdrop candies
+    link_obj(make_beveled_box("D5_RidgeCap", 0.13, 0.96, 0.065, pal["snow"], pal["edge"], bevel_width=0.008), col, bakery_h, loc=(0.0, 0.0, 0.945))
+    for i, (cy, mat_key) in enumerate([(-0.30, "red"), (-0.10, "pine_mid"), (0.10, "gold_foil"), (0.30, "red")]):
+        link_obj(make_beveled_box(f"D5_Candy_{i}", 0.075, 0.075, 0.065, pal[mat_key], pal["edge"], bevel_width=0.006), col, bakery_h, loc=(0.0, cy, 1.01))
+
+    # Glowing bakery doorway, icing awning & candy-cane porch columns
+    link_obj(make_beveled_box("D5_Lantern_Door", 0.21, 0.036, 0.31, pal["lantern_glow"], pal["wood"], bevel_width=0.004), col, bakery_h, loc=(0.0, -0.375, 0.09))
+    link_obj(make_beveled_box("D5_Awning", 0.48, 0.20, 0.042, pal["snow"], pal["edge"], bevel_width=0.005), col, bakery_h, loc=(0.0, -0.44, 0.41))
+    link_obj(make_beveled_box("D5_AwningStripe", 0.49, 0.06, 0.026, pal["red"], pal["edge"], bevel_width=0.003), col, bakery_h, loc=(0.0, -0.50, 0.405))
+
+    for side_x, cname in [(-0.20, "L"), (0.20, "R")]:
+        for seg in range(5):
+            mat_seg = pal["red"] if seg % 2 == 0 else pal["snow"]
+            link_obj(make_beveled_box(f"D5_Cane_{cname}_{seg}", 0.055, 0.055, 0.068, mat_seg, pal["edge"], bevel_width=0.003), col, bakery_h, loc=(side_x, -0.44, 0.07 + seg * 0.068))
+
+    # Golden bakery sign plaque above the awning
+    link_obj(make_beveled_box("D5_SignPlate", 0.28, 0.04, 0.13, pal["gold_foil"], pal["edge"], bevel_width=0.004), col, bakery_h, loc=(0.0, -0.385, 0.56))
+    link_obj(make_beveled_box("D5_SignHeart", 0.08, 0.048, 0.075, pal["red"], pal["edge"], bevel_width=0.003), col, bakery_h, loc=(0.0, -0.39, 0.585), rot=(0.0, math.radians(45), 0.0))
+
+    # Glowing bakery display windows with royal-icing mullions
+    for wx, wname in [(-0.30, "D5_WinL"), (0.30, "D5_WinR")]:
+        link_obj(make_beveled_box(f"{wname}_Lantern", 0.17, 0.036, 0.18, pal["lantern_glow"], pal["snow"], bevel_width=0.003), col, bakery_h, loc=(wx, -0.375, 0.22))
+        link_obj(make_beveled_box(f"{wname}_MullV", 0.022, 0.046, 0.18, pal["snow"], pal["edge"], bevel_width=0.002), col, bakery_h, loc=(wx, -0.38, 0.22))
+        link_obj(make_beveled_box(f"{wname}_MullH", 0.17, 0.046, 0.022, pal["snow"], pal["edge"], bevel_width=0.002), col, bakery_h, loc=(wx, -0.38, 0.30))
+
+    for sx, sname in [(-0.485, "D5_SideWinL"), (0.485, "D5_SideWinR")]:
+        link_obj(make_beveled_box(f"{sname}_Lantern", 0.036, 0.24, 0.18, pal["lantern_glow"], pal["snow"], bevel_width=0.003), col, bakery_h, loc=(sx, 0.0, 0.24))
+        link_obj(make_beveled_box(f"{sname}_Mull", 0.046, 0.024, 0.18, pal["snow"], pal["edge"], bevel_width=0.002), col, bakery_h, loc=(sx, 0.0, 0.24))
+
+    # Gingerbread bakery chimney + snow icing cap + Chimney_Top for warm bakery steam
+    chim_h = create_empty("Hinge_Fold_Chimney", col, parent=root, loc=(0.24, 0.16, 0.025))
+    link_obj(make_beveled_box("D5_ChimneyShaft", 0.19, 0.19, 0.58, pal["red_dark"], pal["edge"], bevel_width=0.005), col, chim_h, loc=(0.0, 0.0, 0.56))
+    link_obj(make_beveled_box("D5_ChimneyIcing", 0.23, 0.23, 0.06, pal["snow"], pal["edge"], bevel_width=0.006), col, chim_h, loc=(0.0, 0.0, 1.14))
+    create_empty("Chimney_Top", col, parent=chim_h, loc=(0.0, 0.0, 1.22))
+
+    # Folded origami gingerbread greeter & peppermint post beside the porch
+    greeter_h = create_empty("Hinge_Fold_CookieGreeter", col, parent=root, loc=(0.56, -0.24, 0.025), rot=(0.0, 0.0, -0.26))
+    link_obj(make_beveled_box("D5_CookieBase", 0.24, 0.18, 0.03, pal["snow"], pal["edge"], bevel_width=0.004), col, greeter_h)
+    link_obj(make_beveled_box("D5_CookieLegs", 0.13, 0.055, 0.13, pal["wood_warm"], pal["edge"], bevel_width=0.004), col, greeter_h, loc=(0.0, 0.0, 0.03))
+    link_obj(make_beveled_box("D5_CookieTorso", 0.22, 0.055, 0.16, pal["wood_warm"], pal["edge"], bevel_width=0.005), col, greeter_h, loc=(0.0, 0.0, 0.15))
+    link_obj(make_beveled_box("D5_CookieHead", 0.15, 0.055, 0.14, pal["wood_warm"], pal["edge"], bevel_width=0.006), col, greeter_h, loc=(0.0, 0.0, 0.30))
+    link_obj(make_beveled_box("D5_CookieBowtie", 0.075, 0.065, 0.036, pal["red"], pal["edge"], bevel_width=0.003), col, greeter_h, loc=(0.0, 0.0, 0.27))
+    link_obj(make_beveled_box("D5_CookieBtn", 0.032, 0.065, 0.032, pal["snow"], pal["edge"], bevel_width=0.002), col, greeter_h, loc=(0.0, 0.0, 0.19))
+
+    return col, root
+
+
 def export_model(col, root, filename):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in col.objects:
@@ -604,6 +683,7 @@ def main():
         (build_day2_mulled_wine_stall, "advent_day2.glb"),
         (build_day3_gifts_and_tree, "advent_day3.glb"),
         (build_day4_snow_log_cabin, "advent_day4.glb"),
+        (build_day5_gingerbread_bakery, "advent_day5.glb"),
     ]
     for builder, fname in builders:
         clear_scene()

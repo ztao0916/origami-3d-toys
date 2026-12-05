@@ -1,9 +1,11 @@
+import { FEATURED_TODAY_DAY } from '../world/AdventGrid.js';
+
 export class HudOverlay {
   constructor(containerEl, { onToggleView, onToggleMute, onReset }) {
     this.root = document.createElement('div');
     this.root.className = 'hud-root';
     this._defaultHint =
-      'Tap glowing Day 4 or walk with WASD/Arrows · Drag to orbit · Pinch/Scroll to zoom';
+      `Tap glowing Day ${FEATURED_TODAY_DAY} or walk with WASD/Arrows · Drag to orbit · Pinch/Scroll to zoom`;
     this._noteTimer = null;
 
     this.root.innerHTML = `
@@ -14,7 +16,7 @@ export class HudOverlay {
             <span class="hud-badge" data-progress>0 / 25</span>
             <span class="hud-badge is-gold" data-bells>Bells: 0 / 3</span>
           </div>
-          <div class="hud-subtitle" data-subtitle>Tap today’s glowing tile (Day 4) &amp; collect golden bells</div>
+          <div class="hud-subtitle" data-subtitle>Tap today’s glowing tile (Day ${FEATURED_TODAY_DAY}) &amp; collect golden bells</div>
         </div>
         <div class="hud-controls">
           <button class="hud-btn" type="button" data-action="view">View: Overview</button>
@@ -26,8 +28,8 @@ export class HudOverlay {
       <div class="hud-bottom-wrap">
         <div class="note-card" data-note-card role="status">
           <div>
-            <div class="note-eyebrow" data-note-eyebrow>Day 4</div>
-            <div class="note-title" data-note-title>Log Snow Cabin</div>
+            <div class="note-eyebrow" data-note-eyebrow>Day ${FEATURED_TODAY_DAY}</div>
+            <div class="note-title" data-note-title></div>
             <div class="note-body" data-note-body></div>
           </div>
           <button class="note-close" type="button" data-action="close-note" aria-label="Close note">×</button>
@@ -95,10 +97,10 @@ export class HudOverlay {
     this.bellsEl.textContent = `Bells: ${count} / ${total}`;
   }
 
-  setDay4Opened(opened) {
+  setTodayOpened(opened) {
     this.subtitleEl.textContent = opened
       ? 'Poke any pop-up building for a surprise · Collect all 3 golden bells'
-      : 'Tap today’s glowing tile (Day 4) & collect golden bells';
+      : `Tap today’s glowing tile (Day ${FEATURED_TODAY_DAY}) & collect golden bells`;
   }
 
   showNoteCard({ eyebrow, title, body }, durationMs = 7500) {

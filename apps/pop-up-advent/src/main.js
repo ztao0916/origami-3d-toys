@@ -58,7 +58,7 @@ async function boot() {
     onDayOpened: ({ day, meta, silentNote }) => {
       stage.setLitDays(tileManager.openedDays);
       hud?.setProgress(tileManager.getOpenedCount(), 25);
-      hud?.setDay4Opened(tileManager.openedDays.has(FEATURED_TODAY_DAY));
+      hud?.setTodayOpened(tileManager.openedDays.has(FEATURED_TODAY_DAY));
 
       if (!silentNote) {
         hud?.showNoteCard({
@@ -137,14 +137,14 @@ async function boot() {
       traveler.setPosition(0.0, -1.0);
       hud.setProgress(0, 25);
       hud.setBellCount(0, tileManager.getTotalBellCount());
-      hud.setDay4Opened(false);
+      hud.setTodayOpened(false);
       hud.hideNoteCard();
     },
   });
   hud.setViewMode(stage.getViewMode());
   hud.setProgress(tileManager.getOpenedCount(), 25);
   hud.setBellCount(tileManager.getCollectedBellCount(), tileManager.getTotalBellCount());
-  hud.setDay4Opened(tileManager.openedDays.has(FEATURED_TODAY_DAY));
+  hud.setTodayOpened(tileManager.openedDays.has(FEATURED_TODAY_DAY));
 
   const unlockOnce = () => {
     audio.unlock();

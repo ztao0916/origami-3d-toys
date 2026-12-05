@@ -108,7 +108,7 @@ export async function loadDayModelTemplates(cardstockTextures = {}) {
   const templates = new Map();
   const glowMaterials = new Map();
 
-  const days = [1, 2, 3, 4];
+  const days = [1, 2, 3, 4, 5];
   await Promise.all(
     days.map(async (day) => {
       const gltf = await loader.loadAsync(`./assets/models/advent_day${day}.glb`);
@@ -282,11 +282,11 @@ export function buildAdventCellGroup(dayMeta, sharedMats, dayTemplate = null) {
 }
 
 /**
- * Builds the Day 4 glowing guide beacon ring + floating star indicator.
+ * Builds today's glowing guide beacon ring + floating star indicator.
  */
-export function buildDay4GuideBeacon(sharedMats) {
+export function buildTodayGuideBeacon(sharedMats) {
   const group = new THREE.Group();
-  group.name = 'Day4_GuideBeacon';
+  group.name = 'Today_GuideBeacon';
 
   const ringGeo = new THREE.RingGeometry(0.84, 0.96, 36);
   ringGeo.rotateX(-Math.PI / 2);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   ADVENT_DAYS,
   BELL_SPAWNS,
+  DEFAULT_INTRO_DAYS,
   FEATURED_TODAY_DAY,
   getDayAtWorld,
   loadAdventState,
@@ -13,11 +14,11 @@ import {
   createSharedMaterials,
   loadDayModelTemplates,
   buildAdventCellGroup,
-  buildDay4GuideBeacon,
+  buildTodayGuideBeacon,
   buildCollectibleBell,
 } from './AdventModels.js';
 
-const LANTERN_POOL_SIZE = 4;
+const LANTERN_POOL_SIZE = 5;
 const LANTERN_COLOR = 0xffb347;
 const LANTERN_INTENSITY = 0.92;
 const LANTERN_DISTANCE = 4.4;
@@ -61,7 +62,7 @@ export class AdventTileManager {
     this._lastSteppedDay = null;
     this._assetsLoaded = false;
 
-    this._day4Beacon = null;
+    this._todayBeacon = null;
     this._beaconClock = 0;
 
     this._bells = [];
@@ -137,13 +138,13 @@ export class AdventTileManager {
       });
     }
 
-    // Build Day 4 highlight guide beacon
-    const day4Meta = ADVENT_DAYS[FEATURED_TODAY_DAY - 1];
-    this._day4Beacon = buildDay4GuideBeacon(this.materials);
-    this._day4Beacon.group.position.set(day4Meta.worldX, 0, day4Meta.worldZ);
-    this._day4Beacon.group.visible = !this.openedDays.has(FEATURED_TODAY_DAY);
+    // Build today's highlight guide beacon
+    const todayMeta = ADVENT_DAYS[FEATURED_TODAY_DAY - 1];
+    this._todayBeacon = buildTodayGuideBeacon(this.materials);
+    this._todayBeacon.group.position.set(todayMeta.worldX, 0, todayMeta.worldZ);
+    this._todayBeacon.group.visible = !this.openedDays.has(FEATURED_TODAY_DAY);
     if (this.scene) {
-      this.scene.add(this._day4Beacon.group);
+      this.scene.add(this._todayBeacon.group);
     }
 
     // Build 3 collectible golden bells along the snowy paths near Day 1-4
@@ -169,7 +170,7 @@ export class AdventTileManager {
 
     if (shouldRunIntro) {
       this.openedDays.clear();
-      this._scheduleIntroPopups([1, 2, 3]);
+      this._scheduleIntroPopups(DEFAULT_INTRO_DAYS);
     }
   }
 
@@ -214,7 +215,7 @@ export class AdventTileManager {
       entry.emitterNode.getWorldPosition(origin);
     }
 
-    const isSmoke = entry.day === 4 || entry.day === 2;
+    const isSmoke = entry.day === 2 || entry.day === 4 || entry.day === 5;
     const count = isSmoke ? 8 : 9;
 
     for (let i = 0; i < count; i++) {
@@ -307,8 +308,8 @@ export class AdventTileManager {
     this.openedDays.add(day);
     saveAdventState(this.openedDays, this.collectedBells);
 
-    if (day === FEATURED_TODAY_DAY && this._day4Beacon) {
-      this._day4Beacon.group.visible = false;
+    if (day === FEATURED_TODAY_DAY && this._todayBeacon) {
+      this._todayBeacon.group.visible = false;
     }
 
     this._glowPulseTimers.set(day, 0.85);
@@ -379,8 +380,8 @@ export class AdventTileManager {
       entry.animator.setTargetPopped(false, false);
     }
 
-    if (this._day4Beacon) {
-      this._day4Beacon.group.visible = true;
+    if (this._todayBeacon) {
+      this._todayBeacon.group.visible = true;
     }
 
     for (const bell of this._bells) {
@@ -389,7 +390,7 @@ export class AdventTileManager {
     }
 
     this._syncLanternLights();
-    this._scheduleIntroPopups([1, 2, 3]);
+    this._scheduleIntroPopups(DEFAULT_INTRO_DAYS);
   }
 
   _syncLanternLights() {
@@ -416,7 +417,7 @@ export class AdventTileManager {
     if (!this._assetsLoaded) return;
     const safeDt = Math.min(Math.max(dt || 0, 0), 0.05);
 
-    // 1. Staggered intro pop-ups for Day 1-3
+    // 1. Staggered intro pop-ups for earlier chapters
     if (this._introQueue.length > 0) {
       this._introElapsed += safeDt;
       while (this._introQueue.length > 0 && this._introElapsed >= this._introQueue[0].delay) {
@@ -425,14 +426,14 @@ export class AdventTileManager {
       }
     }
 
-    // 2. Day 4 highlight beacon animation
+    // 2. Today's highlight beacon animation
     this._beaconClock += safeDt;
-    if (this._day4Beacon && this._day4Beacon.group.visible) {
+    if (this._todayBeacon && this._todayBeacon.group.visible) {
       const pulse = 0.5 + 0.5 * Math.sin(this._beaconClock * 3.6);
-      this._day4Beacon.ring.scale.setScalar(0.95 + pulse * 0.08);
-      this._day4Beacon.ringMat.opacity = 0.52 + pulse * 0.42;
-      this._day4Beacon.star.position.y = 0.34 + Math.sin(this._beaconClock * 2.8) * 0.07;
-      this._day4Beacon.star.rotation.y += safeDt * 1.8;
+      this._todayBeacon.ring.scale.setScalar(0.95 + pulse * 0.08);
+      this._todayBeacon.ringMat.opacity = 0.52 + pulse * 0.42;
+      this._todayBeacon.star.position.y = 0.34 + Math.sin(this._beaconClock * 2.8) * 0.07;
+      this._todayBeacon.star.rotation.y += safeDt * 1.8;
     }
 
     // 3. Collectible golden bells idle bob & spin
