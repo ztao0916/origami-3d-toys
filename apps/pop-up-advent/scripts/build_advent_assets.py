@@ -148,6 +148,8 @@ def init_christmas_palette():
         "ginger_gold": make_paper_material("Mat_GingerGold", 0xD88B44, roughness=0.91),
         "mint_candy": make_paper_material("Mat_MintCandy", 0x5FB487, roughness=0.90),
         "stone": make_paper_material("Mat_StonePaper", 0xC4BCAE, roughness=0.95),
+        "ice_pond": make_paper_material("Mat_IcePond", 0xA9D7EE, roughness=0.22, normal_strength=0.18),
+        "ice_deep": make_paper_material("Mat_IceDeep", 0x6BB0D6, roughness=0.32, normal_strength=0.25),
         "copper": make_paper_material("Mat_CopperPaper", 0xC67B43, roughness=0.68, metallic=0.12),
         "gold_foil": make_paper_material("Mat_GoldFoil", 0xE5B44B, roughness=0.52, metallic=0.18, normal_strength=0.3),
         "lantern_glow": make_paper_material(
@@ -695,6 +697,113 @@ def build_day5_gingerbread_bakery():
     return col, root
 
 
+def build_day6_skating_pond():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day6_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day6", col)
+
+    # 1. Shimmering Ice Skating Pond & Snowy Rink Rim (open, low-profile terrain)
+    pond_h = create_empty("Hinge_Fold_PondBase", col, parent=root, loc=(0.0, -0.02, 0.025))
+
+    # Outer sculpted snow bank
+    build_snow_mound_plate("D6_SnowRim", col, pond_h, (0.0, 0.0, 0.0), 0.76, 0.70, 0.042, pal)
+
+    # Smooth 16-sided frozen cardstock ice rink
+    ice_pts = []
+    segs = 16
+    for i in range(segs):
+        a = (i / segs) * math.pi * 2.0
+        ice_pts.append((math.cos(a) * 0.64, math.sin(a) * 0.58))
+    ice_plate = create_extruded_card("D6_IceSurface", ice_pts, 0.032, pal["ice_pond"], pal["ice_deep"], ao_bottom=0.88, ao_top=1.0, bevel_width=0.004)
+    for v in ice_plate.data.vertices:
+        v.co.z += 0.016
+    ice_plate.data.update()
+    link_obj(ice_plate, col, pond_h, loc=(0.0, 0.0, 0.028))
+
+    # Center frost star medallion & low perimeter guardrails (side/back)
+    star_pts = []
+    for i in range(12):
+        ang = math.radians(i * 30.0)
+        rad = 0.17 if i % 2 == 0 else 0.075
+        star_pts.append((math.cos(ang) * rad, math.sin(ang) * rad))
+    ice_star = create_extruded_card("D6_IceCenterStar", star_pts, 0.012, pal["snow"], pal["ice_deep"], bevel_width=0.002)
+    for v in ice_star.data.vertices:
+        v.co.z += 0.006
+    ice_star.data.update()
+    link_obj(ice_star, col, pond_h, loc=(0.0, 0.0, 0.056))
+
+    for rx, ry, rz, rname in [(-0.62, 0.08, math.radians(82), "L"), (0.62, 0.08, math.radians(-82), "R")]:
+        link_obj(make_beveled_box(f"D6_RailPost1_{rname}", 0.042, 0.042, 0.14, pal["wood"], pal["edge"], bevel_width=0.003), col, pond_h, loc=(rx, ry - 0.18, 0.04))
+        link_obj(make_beveled_box(f"D6_RailPost2_{rname}", 0.042, 0.042, 0.14, pal["wood"], pal["edge"], bevel_width=0.003), col, pond_h, loc=(rx, ry + 0.18, 0.04))
+        link_obj(make_beveled_box(f"D6_RailBar_{rname}", 0.42, 0.036, 0.032, pal["wood_warm"], pal["edge"], bevel_width=0.003), col, pond_h, loc=(rx, ry, 0.14), rot=(0.0, 0.0, rz))
+
+    # 2. Openwork Holly Wreath Archway at back of rink (frames Day 1 pine behind it!)
+    arch_h = create_empty("Hinge_Fold_HollyArch", col, parent=root, loc=(0.0, 0.34, 0.025))
+    for sx, sname in [(-0.46, "L"), (0.46, "R")]:
+        link_obj(make_beveled_box(f"D6_ArchPost_{sname}", 0.085, 0.085, 0.66, pal["wood"], pal["edge"], bevel_width=0.005), col, arch_h, loc=(sx, 0.0, 0.0))
+        link_obj(make_beveled_box(f"D6_ArchSnow_{sname}", 0.105, 0.105, 0.045, pal["snow"], pal["edge"], bevel_width=0.004), col, arch_h, loc=(sx, 0.0, 0.0))
+        bx = sx + (0.09 if sx < 0 else -0.09)
+        link_obj(make_beveled_box(f"D6_LanternArm_{sname}", 0.11, 0.03, 0.03, pal["wood_warm"], pal["edge"], bevel_width=0.002), col, arch_h, loc=(sx + (0.045 if sx < 0 else -0.045), 0.0, 0.56))
+        link_obj(make_beveled_box(f"D6_Lantern_Arch{sname}", 0.09, 0.09, 0.11, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.005), col, arch_h, loc=(bx, 0.0, 0.43))
+        link_obj(make_beveled_box(f"D6_LanternCap_{sname}", 0.11, 0.11, 0.032, pal["red"], pal["edge"], bevel_width=0.004), col, arch_h, loc=(bx, 0.0, 0.54))
+
+    arch_steps = 11
+    for i in range(arch_steps):
+        t = i / (arch_steps - 1)
+        ang = math.pi * (1.0 - t)
+        ax = math.cos(ang) * 0.46
+        az = 0.62 + math.sin(ang) * 0.42
+        tilt = (t - 0.5) * math.pi * 0.82
+        mat_leaf = [pal["pine_dark"], pal["pine_mid"], pal["pine_light"]][i % 3]
+        link_obj(make_beveled_box(f"D6_HollyLeaf_{i}", 0.135, 0.115, 0.075, mat_leaf, pal["edge"], origin_bottom=False, bevel_width=0.006), col, arch_h, loc=(ax, 0.0, az), rot=(0.0, tilt, 0.0))
+        if i % 2 == 1:
+            link_obj(make_beveled_box(f"D6_HollyBerry_{i}", 0.055, 0.055, 0.055, pal["red"], pal["edge"], origin_bottom=False, bevel_width=0.006), col, arch_h, loc=(ax, -0.065, az + 0.01))
+
+    _add_ribbon_bow("D6_ArchBow", col, arch_h, 1.07, (0.14, 0.14, 0.08), pal["red"], pal)
+    link_obj(make_beveled_box("D6_ArchBell", 0.09, 0.09, 0.10, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.006), col, arch_h, loc=(0.0, -0.03, 0.94))
+    create_empty("Arch_Top", col, parent=arch_h, loc=(0.0, 0.0, 1.06))
+
+    # 3. Twirling Origami Ice Skater (Skater_Pivot animated continuously in AdventTileManager)
+    skater_h = create_empty("Hinge_Fold_SkaterOrbit", col, parent=root, loc=(0.0, -0.02, 0.088))
+    pivot = create_empty("Skater_Pivot", col, parent=skater_h, loc=(0.0, 0.0, 0.0))
+    skater = create_empty("D6_SkaterBody", col, parent=pivot, loc=(0.31, 0.0, 0.0))
+
+    for lx, sname in [(-0.035, "L"), (0.035, "R")]:
+        link_obj(make_beveled_box(f"D6_Skate_{sname}", 0.028, 0.10, 0.024, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, skater, loc=(lx, 0.0, 0.0))
+        link_obj(make_beveled_box(f"D6_Leg_{sname}", 0.032, 0.032, 0.085, pal["snow_cool"], pal["edge"], bevel_width=0.003), col, skater, loc=(lx, 0.0, 0.024))
+
+    skirt_pts = [(-0.11, 0.0), (0.11, 0.0), (0.055, 0.13), (-0.055, 0.13)]
+    skirt = create_extruded_card("D6_SkaterSkirt", skirt_pts, 0.09, pal["red"], pal["edge"], bevel_width=0.004)
+    stand_upright(skirt)
+    link_obj(skirt, col, skater, loc=(0.0, 0.0, 0.10))
+
+    link_obj(make_beveled_box("D6_SkaterTorso", 0.11, 0.08, 0.12, pal["snow"], pal["edge"], bevel_width=0.005), col, skater, loc=(0.0, 0.0, 0.22))
+    link_obj(make_beveled_box("D6_SkaterArmL", 0.10, 0.035, 0.035, pal["snow"], pal["edge"], bevel_width=0.003), col, skater, loc=(-0.09, 0.01, 0.30), rot=(0.0, math.radians(-18), 0.0))
+    link_obj(make_beveled_box("D6_SkaterArmR", 0.10, 0.035, 0.035, pal["snow"], pal["edge"], bevel_width=0.003), col, skater, loc=(0.09, -0.01, 0.31), rot=(0.0, math.radians(20), 0.0))
+    link_obj(make_beveled_box("D6_SkaterScarf", 0.125, 0.095, 0.032, pal["mint_candy"], pal["edge"], bevel_width=0.003), col, skater, loc=(0.0, 0.0, 0.335))
+    link_obj(make_beveled_box("D6_SkaterScarfTail", 0.04, 0.11, 0.024, pal["mint_candy"], pal["edge"], bevel_width=0.002), col, skater, loc=(0.03, -0.07, 0.31), rot=(math.radians(28), 0.0, 0.0))
+    link_obj(make_beveled_box("D6_SkaterHead", 0.095, 0.095, 0.095, pal["edge"], pal["snow"], bevel_width=0.008), col, skater, loc=(0.0, 0.0, 0.365))
+    link_obj(make_beveled_box("D6_SkaterHatTrim", 0.11, 0.11, 0.032, pal["snow"], pal["edge"], bevel_width=0.004), col, skater, loc=(0.0, 0.0, 0.455))
+    link_obj(make_beveled_box("D6_SkaterHatTop", 0.075, 0.075, 0.075, pal["red"], pal["edge"], bevel_width=0.006), col, skater, loc=(0.0, 0.0, 0.485))
+
+    # 4. Cozy Wooden Bench & Warm Lantern Post at front-left + Ice Signpost at front-right
+    bench_h = create_empty("Hinge_Fold_RinkBench", col, parent=root, loc=(-0.58, -0.38, 0.025), rot=(0.0, 0.0, 0.42))
+    link_obj(make_beveled_box("D6_BenchSeat", 0.30, 0.13, 0.035, pal["wood_warm"], pal["edge"], bevel_width=0.004), col, bench_h, loc=(0.0, 0.0, 0.09))
+    link_obj(make_beveled_box("D6_BenchLegL", 0.045, 0.11, 0.09, pal["wood"], pal["edge"], bevel_width=0.003), col, bench_h, loc=(-0.10, 0.0, 0.0))
+    link_obj(make_beveled_box("D6_BenchLegR", 0.045, 0.11, 0.09, pal["wood"], pal["edge"], bevel_width=0.003), col, bench_h, loc=(0.10, 0.0, 0.0))
+    link_obj(make_beveled_box("D6_BenchLampPost", 0.048, 0.048, 0.36, pal["pine_dark"], pal["edge"], bevel_width=0.003), col, bench_h, loc=(-0.16, 0.12, 0.0))
+    link_obj(make_beveled_box("D6_Lantern_Bench", 0.095, 0.095, 0.105, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.005), col, bench_h, loc=(-0.16, 0.12, 0.36))
+    link_obj(make_beveled_box("D6_BenchLampCap", 0.125, 0.125, 0.035, pal["snow"], pal["edge"], bevel_width=0.004), col, bench_h, loc=(-0.16, 0.12, 0.465))
+
+    sign_h = create_empty("Hinge_Fold_IceSign", col, parent=root, loc=(0.56, -0.38, 0.025), rot=(0.0, 0.0, -0.38))
+    link_obj(make_beveled_box("D6_SignPost", 0.05, 0.05, 0.32, pal["wood"], pal["edge"], bevel_width=0.003), col, sign_h)
+    link_obj(make_beveled_box("D6_SignBoard", 0.24, 0.036, 0.15, pal["ice_deep"], pal["snow"], bevel_width=0.004), col, sign_h, loc=(0.0, 0.0, 0.24))
+    link_obj(make_beveled_box("D6_SignStar", 0.075, 0.048, 0.075, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.003), col, sign_h, loc=(0.0, -0.005, 0.315), rot=(0.0, math.radians(45), 0.0))
+
+    return col, root
+
+
 def export_model(col, root, filename):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in col.objects:
@@ -720,6 +829,7 @@ def main():
         ("3", build_day3_gifts_and_tree, "advent_day3.glb"),
         ("4", build_day4_snow_log_cabin, "advent_day4.glb"),
         ("5", build_day5_gingerbread_bakery, "advent_day5.glb"),
+        ("6", build_day6_skating_pond, "advent_day6.glb"),
     ]
     for day_id, builder, fname in builders:
         if only_day and day_id != only_day:

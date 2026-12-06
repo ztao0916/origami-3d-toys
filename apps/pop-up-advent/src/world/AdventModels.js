@@ -77,6 +77,12 @@ function upgradeGltfMaterial(mat, hasVertexColor, textures, perDayGlowMat) {
   if (name === 'Mat_GoldFoil' || name === 'Mat_CopperPaper') {
     upgraded.metalness = 0.2;
     upgraded.roughness = 0.52;
+  } else if (name === 'Mat_IcePond') {
+    upgraded.metalness = 0.08;
+    upgraded.roughness = 0.24;
+    if ('envMapIntensity' in upgraded) {
+      upgraded.envMapIntensity = 0.85;
+    }
   } else {
     upgraded.metalness = 0.0;
     upgraded.roughness = Math.max(0.9, typeof upgraded.roughness === 'number' ? upgraded.roughness : 0.93);
@@ -85,14 +91,14 @@ function upgradeGltfMaterial(mat, hasVertexColor, textures, perDayGlowMat) {
   if (textures?.normal) {
     upgraded.normalMap = textures.normal;
     if (upgraded.normalScale) {
-      const ns = name === 'Mat_PaperEdge' ? 0.55 : 1.25;
+      const ns = name === 'Mat_PaperEdge' ? 0.55 : name === 'Mat_IcePond' ? 0.22 : 1.25;
       upgraded.normalScale.set(ns, ns);
     }
   }
-  if (textures?.roughness) {
+  if (textures?.roughness && name !== 'Mat_IcePond') {
     upgraded.roughnessMap = textures.roughness;
   }
-  if (textures?.albedo && name !== 'Mat_PaperEdge') {
+  if (textures?.albedo && name !== 'Mat_PaperEdge' && name !== 'Mat_IcePond') {
     upgraded.map = textures.albedo;
   }
   if (name === 'Mat_PaperEdge') {
@@ -108,7 +114,7 @@ export async function loadDayModelTemplates(cardstockTextures = {}) {
   const templates = new Map();
   const glowMaterials = new Map();
 
-  const days = [1, 2, 3, 4, 5];
+  const days = [1, 2, 3, 4, 5, 6];
   await Promise.all(
     days.map(async (day) => {
       const gltf = await loader.loadAsync(`./assets/models/advent_day${day}.glb`);

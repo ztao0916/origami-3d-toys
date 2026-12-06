@@ -3,9 +3,9 @@ export const TILE_SIZE = 2.0;
 export const HALF_SPAN = (GRID_SIZE * TILE_SIZE) * 0.5; // 5.0
 export const STORAGE_KEY = 'pop_up_advent_state_v2';
 
-export const IMPLEMENTED_DAYS = new Set([1, 2, 3, 4, 5]);
-export const DEFAULT_INTRO_DAYS = [1, 2, 3, 4];
-export const FEATURED_TODAY_DAY = 5;
+export const IMPLEMENTED_DAYS = new Set([1, 2, 3, 4, 5, 6]);
+export const DEFAULT_INTRO_DAYS = [1, 2, 3, 4, 5];
+export const FEATURED_TODAY_DAY = 6;
 
 export const BELL_SPAWNS = [
   { id: 1, x: -2.95, z: -2.95, label: 'Pine Meadow Bell' },
@@ -40,6 +40,10 @@ export const ADVENT_DAYS = Array.from({ length: 25 }, (_, index) => {
     5: {
       title: 'Gingerbread Bakery',
       note: 'Happy Dec 5! Caramel gingerbread walls, royal-icing eaves, candy-cane pillars & a folded cookie greeter—tap the roof for warm bakery steam!',
+    },
+    6: {
+      title: 'Frozen Skating Pond',
+      note: 'Happy Dec 6! A shimmering paper-ice rink beneath a holly wreath arch with a twirling origami skater—tap for icy frost sparkles!',
     },
   };
 

@@ -75,7 +75,7 @@ export class StageRenderer {
 
     this.stageGroup = null;
     this.bookGroup = null;
-    this._fairyBulbGroups = [[], [], [], [], []]; // mapped to Day 1..5
+    this._fairyBulbGroups = [[], [], [], [], [], []]; // mapped to Day 1..6
     this._snowMesh = null;
     this._snowData = null;
     this._snowDummy = new THREE.Object3D();
@@ -316,7 +316,7 @@ export class StageRenderer {
   }
 
   _buildFairyLights() {
-    this._fairyBulbGroups = [[], [], [], []];
+    this._fairyBulbGroups = [[], [], [], [], [], []];
     const bulbGeo = new THREE.SphereGeometry(0.08, 8, 8);
     const wireGeo = new THREE.BoxGeometry(BOOK_WIDTH - 1.2, 0.018, 0.018);
     const wireMat = new THREE.MeshStandardMaterial({
@@ -329,8 +329,8 @@ export class StageRenderer {
     this.bookGroup.add(wire);
     this._stageDisposables.push(bulbGeo, wireGeo, wireMat);
 
-    // 5 per-day bulb materials so opening Day 1..5 illuminates corresponding edge lights
-    for (let d = 0; d < 5; d++) {
+    // 6 per-day bulb materials so opening Day 1..6 illuminates corresponding edge lights
+    for (let d = 0; d < 6; d++) {
       const mat = new THREE.MeshStandardMaterial({
         color: 0xf4dca8,
         emissive: new THREE.Color(0xffb845),
@@ -342,9 +342,9 @@ export class StageRenderer {
       this._fairyBulbGroups[d] = { mat, bulbs: [] };
     }
 
-    const count = 15;
+    const count = 18;
     for (let i = 0; i < count; i++) {
-      const dayIdx = Math.min(4, Math.floor(i / 3));
+      const dayIdx = Math.min(5, Math.floor(i / 3));
       const t = i / (count - 1);
       const x = -5.1 + t * 10.2;
       const z = -BOOK_DEPTH * 0.5 + 0.14 + Math.sin(t * Math.PI * 4) * 0.05;
@@ -356,7 +356,7 @@ export class StageRenderer {
   }
 
   setLitDays(openedSet) {
-    for (let d = 1; d <= 5; d++) {
+    for (let d = 1; d <= 6; d++) {
       const group = this._fairyBulbGroups[d - 1];
       if (!group || !group.mat) continue;
       const isLit = Boolean(openedSet && openedSet.has(d));
@@ -694,7 +694,7 @@ export class StageRenderer {
       this.stageGroup = null;
     }
     this.bookGroup = null;
-    this._fairyBulbGroups = [[], [], [], []];
+    this._fairyBulbGroups = [[], [], [], [], [], []];
     this._snowMesh = null;
     this._snowData = null;
 

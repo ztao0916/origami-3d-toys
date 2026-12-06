@@ -67,7 +67,7 @@ def synthesize_fallback_wav(wav_path, duration_s, events):
         for idx, hz in enumerate([1046.5, 1318.5, 1567.98]):
             add_chime(t0 + idx * 0.075, hz, dur=0.45, gain=0.20)
 
-    scale = {1: 659.25, 2: 783.99, 3: 880.0, 4: 1046.5}
+    scale = {1: 659.25, 2: 783.99, 3: 880.0, 4: 1046.5, 5: 523.25, 6: 587.33}
     for kind, t_ev, arg in events:
         if kind == "fold":
             add_fold(t_ev)
@@ -96,8 +96,8 @@ def main():
         shutil.rmtree(TMP_DIR)
     os.makedirs(TMP_DIR, exist_ok=True)
 
-    mp4_path = os.path.join(OUT_DIR, "pop-up-advent-demo.mp4")
-    cover_path = os.path.join(OUT_DIR, "pop-up-advent-cover.png")
+    mp4_path = os.path.join(OUT_DIR, "pop-up-advent-day6.mp4")
+    cover_path = os.path.join(OUT_DIR, "pop-up-advent-day6-cover.png")
     raw_audio_webm = os.path.join(TMP_DIR, "raw_audio.webm")
     fallback_wav = os.path.join(TMP_DIR, "fallback_audio.wav")
 
@@ -145,55 +145,55 @@ def main():
             }"""
         )
 
-        # Scheduled timestamps of Day 1-3 intro fold+chimes (0.25s, 0.47s, 0.69s)
+        # Scheduled timestamps of Day 1-5 intro fold+chimes (0.25s..1.13s)
         audio_events.extend([
             ("fold", 0.25, 1),
             ("fold", 0.47, 2),
             ("fold", 0.69, 3),
+            ("fold", 0.91, 4),
+            ("fold", 1.13, 5),
         ])
 
-        # 0-2.3s: Overview establishing shot (Day 1-3 pop up, edge lights glow, snow falls, Day 4 pulses)
-        time.sleep(2.3)
+        # 0-2.6s: Overview establishing shot (Day 1-5 stand up, edge lights glow, snow falls, Day 6 pulses)
+        time.sleep(2.6)
 
-        # 2.3-5.0s: Switch to View: Follow close-up miniature Tilt-Shift view
+        # 2.6-6.3s: Switch to View: Follow close-up & walk toward Day 6 via Bell #1 (-2.95, -2.95)
         page.click('[data-action="view"]')
-        time.sleep(2.7)
-
-        # 5.0-7.2s: Click golden bell at (-1.0, -2.95) so traveler walks & picks it up -> BELLS: 1 / 3
-        bell_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(-1.0, -2.95, 0.12)")
-        page.mouse.click(bell_pt["x"], bell_pt["y"])
-        time.sleep(1.15)
-        audio_events.append(("bell", time.monotonic() - t_action_start - 0.15, 1))
-        time.sleep(1.05)
-
-        # 7.2-8.4s: Click Day 4 (2.0, -4.0) to pop open Log Snow Cabin + Note Card
-        d4_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(2.0, -4.0, 0.12)")
-        page.mouse.click(d4_pt["x"], d4_pt["y"])
-        audio_events.append(("fold", time.monotonic() - t_action_start, 4))
         time.sleep(1.3)
+        bell_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(-2.95, -2.95, 0.12)")
+        page.mouse.click(bell_pt["x"], bell_pt["y"])
+        time.sleep(2.1)
+        audio_events.append(("bell", time.monotonic() - t_action_start - 0.15, 1))
+        time.sleep(0.35)
 
-        # 8.4-10.3s: Zoom out slightly & smooth drag orbit to showcase all 4 buildings together
+        # 6.3-8.1s: Click Day 6 (-4.0, -2.0) to pop open Frozen Skating Pond & Holly Arch + Note Card
+        d6_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(-4.0, -2.0, 0.14)")
+        page.mouse.click(d6_pt["x"], d6_pt["y"])
+        audio_events.append(("fold", time.monotonic() - t_action_start, 6))
+        time.sleep(1.8)
+
+        # 8.1-10.3s: Slight zoom out & smooth drag orbit to showcase twirling skater & Day 1 pines behind arch
         page.mouse.move(640, 360)
-        page.mouse.wheel(0, 260)
+        page.mouse.wheel(0, 170)
         time.sleep(0.25)
         page.mouse.move(640, 360)
         page.mouse.down()
         for step in range(1, 26):
             frac = step / 25.0
-            page.mouse.move(640 - 110 * frac, 360 + 28 * frac)
+            page.mouse.move(640 - 90 * frac, 360 + 20 * frac)
             time.sleep(0.045)
         page.mouse.up()
-        time.sleep(0.3)
+        time.sleep(0.45)
 
-        # 10.3-12.5s: Poke Day 4 Log Snow Cabin for chimney paper smoke puffs & hold steady ending
-        poke_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(2.0, -4.0, 0.45)")
+        # 10.3-12.5s: Poke Day 6 Skating Pond for icy frost sparkles & skater spin boost, then capture cover
+        poke_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(-4.0, -2.0, 0.20)")
         page.mouse.click(poke_pt["x"], poke_pt["y"])
-        audio_events.append(("poke", time.monotonic() - t_action_start, 4))
-        time.sleep(1.4)
+        audio_events.append(("poke", time.monotonic() - t_action_start, 6))
+        time.sleep(0.26)
 
-        # Capture 1280x720 highlight cover screenshot with all 4 buildings & Note Card visible
+        # Capture 1280x720 highlight cover screenshot with Day 6 Skating Pond, sparkles & Note Card
         page.screenshot(path=cover_path)
-        time.sleep(0.75)
+        time.sleep(1.5)
 
         t_action_end = time.monotonic()
         total_duration_s = t_action_end - t_action_start

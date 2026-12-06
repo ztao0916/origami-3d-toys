@@ -18,7 +18,7 @@ import {
   buildCollectibleBell,
 } from './AdventModels.js';
 
-const LANTERN_POOL_SIZE = 5;
+const LANTERN_POOL_SIZE = 6;
 const LANTERN_COLOR = 0xffb347;
 const LANTERN_INTENSITY = 0.92;
 const LANTERN_DISTANCE = 4.4;
@@ -64,6 +64,8 @@ export class AdventTileManager {
 
     this._todayBeacon = null;
     this._beaconClock = 0;
+    this._skaterPivot = null;
+    this._skaterBoost = 0;
 
     this._bells = [];
     this._particles = [];
@@ -109,9 +111,13 @@ export class AdventTileManager {
       const animator = new TileFoldAnimator(group, dayMeta, this.onFoldEvent);
       const lanternObject = dayMeta.implemented ? findNamedObject(group, 'Lantern') : null;
       const emitterNode =
+        findNamedObject(group, 'Arch_Top') ||
         findNamedObject(group, 'Chimney_Top') ||
         findNamedObject(group, 'SteamAnchor') ||
         lanternObject;
+      if (dayMeta.day === 6) {
+        this._skaterPivot = findNamedObject(group, 'Skater_Pivot');
+      }
 
       const hitMesh = new THREE.Mesh(hitGeo, hitMat);
       hitMesh.position.set(dayMeta.worldX, 0.14, dayMeta.worldZ);
@@ -211,21 +217,30 @@ export class AdventTileManager {
     entry.group.updateMatrixWorld(true);
 
     const origin = new THREE.Vector3(entry.meta.worldX, 0.85, entry.meta.worldZ);
-    if (entry.emitterNode) {
+    if (entry.day === 6) {
+      origin.set(entry.meta.worldX, 0.36, entry.meta.worldZ);
+    } else if (entry.emitterNode) {
       entry.emitterNode.getWorldPosition(origin);
     }
 
     const isSmoke = entry.day === 2 || entry.day === 4 || entry.day === 5;
-    const count = isSmoke ? 8 : 9;
+    const isFrost = entry.day === 6;
+    const count = isSmoke ? 8 : isFrost ? 12 : 9;
 
     for (let i = 0; i < count; i++) {
       const color = isSmoke
         ? i % 2 === 0
           ? 0xf5f0e6
           : 0xdde4ec
-        : i % 2 === 0
-          ? 0xffd27a
-          : 0xb8332a;
+        : isFrost
+          ? i % 3 === 0
+            ? 0x9fdcff
+            : i % 3 === 1
+              ? 0xf2fbff
+              : 0xffd27a
+          : i % 2 === 0
+            ? 0xffd27a
+            : 0xb8332a;
       const mat = new THREE.MeshBasicMaterial({
         color,
         transparent: true,
@@ -281,6 +296,9 @@ export class AdventTileManager {
     const entry = this.cells.get(day);
     if (!entry || !entry.opened) return;
     entry.animator.nudge(1.15);
+    if (day === 6) {
+      this._skaterBoost = 3.2;
+    }
     this._glowPulseTimers.set(day, 0.75);
     this._spawnPokeParticles(entry);
     this.onDayPoked?.({ day, meta: entry.meta });
@@ -434,6 +452,15 @@ export class AdventTileManager {
       this._todayBeacon.ringMat.opacity = 0.52 + pulse * 0.42;
       this._todayBeacon.star.position.y = 0.34 + Math.sin(this._beaconClock * 2.8) * 0.07;
       this._todayBeacon.star.rotation.y += safeDt * 1.8;
+    }
+
+    // 2b. Day 6 twirling origami skater animation
+    if (this._skaterPivot && this.openedDays.has(6)) {
+      this._skaterPivot.rotation.y += safeDt * (1.35 + this._skaterBoost);
+      this._skaterPivot.position.y = Math.sin(this._beaconClock * 4.2) * 0.015;
+      if (this._skaterBoost > 0) {
+        this._skaterBoost = Math.max(0, this._skaterBoost - safeDt * 2.4);
+      }
     }
 
     // 3. Collectible golden bells idle bob & spin
