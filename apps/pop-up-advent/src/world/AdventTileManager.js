@@ -18,7 +18,7 @@ import {
   buildCollectibleBell,
 } from './AdventModels.js';
 
-const LANTERN_POOL_SIZE = 6;
+const LANTERN_POOL_SIZE = 7;
 const LANTERN_COLOR = 0xffb347;
 const LANTERN_INTENSITY = 0.92;
 const LANTERN_DISTANCE = 4.4;
@@ -66,6 +66,9 @@ export class AdventTileManager {
     this._beaconClock = 0;
     this._skaterPivot = null;
     this._skaterBoost = 0;
+    this._carouselPivot = null;
+    this._carouselSteeds = [];
+    this._carouselBoost = 0;
 
     this._bells = [];
     this._particles = [];
@@ -111,12 +114,26 @@ export class AdventTileManager {
       const animator = new TileFoldAnimator(group, dayMeta, this.onFoldEvent);
       const lanternObject = dayMeta.implemented ? findNamedObject(group, 'Lantern') : null;
       const emitterNode =
+        findNamedObject(group, 'Carousel_Top') ||
         findNamedObject(group, 'Arch_Top') ||
         findNamedObject(group, 'Chimney_Top') ||
         findNamedObject(group, 'SteamAnchor') ||
         lanternObject;
       if (dayMeta.day === 6) {
         this._skaterPivot = findNamedObject(group, 'Skater_Pivot');
+      } else if (dayMeta.day === 7) {
+        this._carouselPivot = findNamedObject(group, 'Carousel_Pivot');
+        this._carouselSteeds = [];
+        group.traverse((obj) => {
+          if (obj.name && obj.name.startsWith('Carousel_Steed_')) {
+            const idx = Number(obj.name.split('_').pop()) || 0;
+            this._carouselSteeds.push({
+              node: obj,
+              baseY: obj.position.y,
+              phase: idx * Math.PI * 0.5,
+            });
+          }
+        });
       }
 
       const hitMesh = new THREE.Mesh(hitGeo, hitMat);
@@ -219,13 +236,16 @@ export class AdventTileManager {
     const origin = new THREE.Vector3(entry.meta.worldX, 0.85, entry.meta.worldZ);
     if (entry.day === 6) {
       origin.set(entry.meta.worldX, 0.36, entry.meta.worldZ);
+    } else if (entry.day === 7) {
+      origin.set(entry.meta.worldX, 1.08, entry.meta.worldZ);
     } else if (entry.emitterNode) {
       entry.emitterNode.getWorldPosition(origin);
     }
 
     const isSmoke = entry.day === 2 || entry.day === 4 || entry.day === 5;
     const isFrost = entry.day === 6;
-    const count = isSmoke ? 8 : isFrost ? 12 : 9;
+    const isCarousel = entry.day === 7;
+    const count = isSmoke ? 8 : isFrost || isCarousel ? 12 : 9;
 
     for (let i = 0; i < count; i++) {
       const color = isSmoke
@@ -238,9 +258,15 @@ export class AdventTileManager {
             : i % 3 === 1
               ? 0xf2fbff
               : 0xffd27a
-          : i % 2 === 0
-            ? 0xffd27a
-            : 0xb8332a;
+          : isCarousel
+            ? i % 3 === 0
+              ? 0xffd27a
+              : i % 3 === 1
+                ? 0xb8332a
+                : 0x62d098
+            : i % 2 === 0
+              ? 0xffd27a
+              : 0xb8332a;
       const mat = new THREE.MeshBasicMaterial({
         color,
         transparent: true,
@@ -298,6 +324,8 @@ export class AdventTileManager {
     entry.animator.nudge(1.15);
     if (day === 6) {
       this._skaterBoost = 3.2;
+    } else if (day === 7) {
+      this._carouselBoost = 3.0;
     }
     this._glowPulseTimers.set(day, 0.75);
     this._spawnPokeParticles(entry);
@@ -460,6 +488,18 @@ export class AdventTileManager {
       this._skaterPivot.position.y = Math.sin(this._beaconClock * 4.2) * 0.015;
       if (this._skaterBoost > 0) {
         this._skaterBoost = Math.max(0, this._skaterBoost - safeDt * 2.4);
+      }
+    }
+
+    // 2c. Day 7 spinning origami carousel + bobbing steeds
+    if (this._carouselPivot && this.openedDays.has(7)) {
+      this._carouselPivot.rotation.y += safeDt * (0.95 + this._carouselBoost);
+      for (let i = 0; i < this._carouselSteeds.length; i++) {
+        const st = this._carouselSteeds[i];
+        st.node.position.y = st.baseY + Math.sin(this._beaconClock * 3.6 + st.phase) * 0.045;
+      }
+      if (this._carouselBoost > 0) {
+        this._carouselBoost = Math.max(0, this._carouselBoost - safeDt * 2.2);
       }
     }
 

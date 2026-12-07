@@ -804,6 +804,104 @@ def build_day6_skating_pond():
     return col, root
 
 
+def build_day7_christmas_carousel():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day7_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day7", col)
+
+    # 1. Octagonal Carousel Platform, Steps & Side Ticket Lantern
+    base_h = create_empty("Hinge_Fold_CarouselBase", col, parent=root, loc=(0.0, 0.0, 0.025))
+    build_snow_mound_plate("D7_SnowRim", col, base_h, (0.0, 0.0, 0.0), 0.76, 0.74, 0.036, pal)
+
+    oct_outer = [(math.cos(i * math.pi / 4.0) * 0.66, math.sin(i * math.pi / 4.0) * 0.66) for i in range(8)]
+    plinth = create_extruded_card("D7_RedSkirt", oct_outer, 0.065, pal["red"], pal["edge"], bevel_width=0.005)
+    for v in plinth.data.vertices:
+        v.co.z += 0.0325
+    plinth.data.update()
+    link_obj(plinth, col, base_h, loc=(0.0, 0.0, 0.032))
+
+    oct_deck = [(math.cos(i * math.pi / 4.0) * 0.60, math.sin(i * math.pi / 4.0) * 0.60) for i in range(8)]
+    deck = create_extruded_card("D7_CreamDeck", oct_deck, 0.045, pal["snow"], pal["gold_foil"], bevel_width=0.004)
+    for v in deck.data.vertices:
+        v.co.z += 0.0225
+    deck.data.update()
+    link_obj(deck, col, base_h, loc=(0.0, 0.0, 0.095))
+
+    # Front steps
+    link_obj(make_beveled_box("D7_Step1", 0.34, 0.14, 0.042, pal["wood_warm"], pal["edge"], bevel_width=0.004), col, base_h, loc=(0.0, -0.66, 0.025))
+    link_obj(make_beveled_box("D7_Step2", 0.28, 0.11, 0.042, pal["gold_foil"], pal["edge"], bevel_width=0.004), col, base_h, loc=(0.0, -0.61, 0.066))
+
+    # Ticket lantern kiosk (front-left) & music-box plaque (front-right)
+    kiosk_h = create_empty("Hinge_Fold_TicketLantern", col, parent=root, loc=(-0.64, -0.44, 0.025), rot=(0.0, 0.0, 0.35))
+    link_obj(make_beveled_box("D7_LampPost", 0.055, 0.055, 0.42, pal["pine_dark"], pal["edge"], bevel_width=0.004), col, kiosk_h)
+    link_obj(make_beveled_box("D7_Lantern_Booth", 0.11, 0.11, 0.12, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.006), col, kiosk_h, loc=(0.0, 0.0, 0.42))
+    link_obj(make_beveled_box("D7_LampCap", 0.14, 0.14, 0.04, pal["red"], pal["edge"], bevel_width=0.005), col, kiosk_h, loc=(0.0, 0.0, 0.54))
+
+    sign_h = create_empty("Hinge_Fold_TicketSign", col, parent=root, loc=(0.60, -0.42, 0.025), rot=(0.0, 0.0, -0.32))
+    link_obj(make_beveled_box("D7_SignPost", 0.048, 0.048, 0.30, pal["wood"], pal["edge"], bevel_width=0.003), col, sign_h)
+    link_obj(make_beveled_box("D7_SignBoard", 0.24, 0.036, 0.15, pal["red"], pal["gold_foil"], bevel_width=0.004), col, sign_h, loc=(0.0, 0.0, 0.23))
+    link_obj(make_beveled_box("D7_SignStar", 0.075, 0.048, 0.075, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.003), col, sign_h, loc=(0.0, -0.005, 0.305), rot=(0.0, math.radians(45), 0.0))
+
+    # 2. Spinning Carousel Rotor (center hub, 4 steeds, striped canopy & star finial)
+    rotor_h = create_empty("Hinge_Fold_CarouselRotor", col, parent=root, loc=(0.0, 0.0, 0.165))
+    pivot = create_empty("Carousel_Pivot", col, parent=rotor_h, loc=(0.0, 0.0, 0.0))
+
+    # Central fluted hub + warm glowing core ring
+    link_obj(make_beveled_box("D7_HubBase", 0.20, 0.20, 0.14, pal["red"], pal["edge"], bevel_width=0.005), col, pivot)
+    link_obj(make_beveled_box("D7_HubShaft", 0.14, 0.14, 0.62, pal["gold_foil"], pal["edge"], bevel_width=0.006), col, pivot, loc=(0.0, 0.0, 0.14))
+    link_obj(make_beveled_box("D7_Lantern_Hub", 0.18, 0.18, 0.16, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.005), col, pivot, loc=(0.0, 0.0, 0.38))
+
+    # 4 Golden brass poles + 4 Origami Steeds (Carousel_Steed_0..3) bobbing in AdventTileManager
+    steed_mats = [pal["red"], pal["snow"], pal["mint_candy"], pal["ginger_gold"]]
+    saddle_mats = [pal["gold_foil"], pal["red"], pal["gold_foil"], pal["red"]]
+    for i in range(4):
+        ang = i * (math.pi * 0.5) + math.radians(22.5)
+        px = math.cos(ang) * 0.41
+        py = math.sin(ang) * 0.41
+        link_obj(make_beveled_box(f"D7_Pole_{i}", 0.030, 0.030, 0.68, pal["gold_foil"], pal["edge"], bevel_width=0.003), col, pivot, loc=(px, py, 0.0))
+
+        steed = create_empty(f"Carousel_Steed_{i}", col, parent=pivot, loc=(px, py, 0.19), rot=(0.0, 0.0, ang + math.pi * 0.5))
+        s_mat = steed_mats[i]
+        sad_mat = saddle_mats[i]
+        # Origami steed: faceted body, saddle, upright neck, snout, ears & flared tail
+        link_obj(make_beveled_box(f"D7_SteedBody_{i}", 0.085, 0.20, 0.088, s_mat, pal["edge"], bevel_width=0.005), col, steed)
+        link_obj(make_beveled_box(f"D7_SteedSaddle_{i}", 0.098, 0.075, 0.032, sad_mat, pal["edge"], bevel_width=0.003), col, steed, loc=(0.0, 0.0, 0.072))
+        link_obj(make_beveled_box(f"D7_SteedNeck_{i}", 0.062, 0.065, 0.11, s_mat, pal["edge"], bevel_width=0.004), col, steed, loc=(0.0, 0.075, 0.065), rot=(math.radians(-18), 0.0, 0.0))
+        link_obj(make_beveled_box(f"D7_SteedHead_{i}", 0.060, 0.105, 0.055, s_mat, pal["edge"], bevel_width=0.004), col, steed, loc=(0.0, 0.11, 0.155), rot=(math.radians(16), 0.0, 0.0))
+        link_obj(make_beveled_box(f"D7_SteedEar_{i}", 0.048, 0.025, 0.042, sad_mat, pal["edge"], bevel_width=0.002), col, steed, loc=(0.0, 0.088, 0.205))
+        link_obj(make_beveled_box(f"D7_SteedTail_{i}", 0.040, 0.075, 0.045, sad_mat, pal["edge"], bevel_width=0.003), col, steed, loc=(0.0, -0.115, 0.048), rot=(math.radians(28), 0.0, 0.0))
+
+    # 8-panel Red & White Striped Conical Canopy Roof
+    wedge_pts = [(-0.255, 0.0), (0.255, 0.0), (0.055, 0.62), (-0.055, 0.62)]
+    for k in range(8):
+        ang = k * (math.pi / 4.0)
+        wx = math.cos(ang) * 0.62
+        wy = math.sin(ang) * 0.62
+        mat_w = pal["red"] if k % 2 == 0 else pal["snow"]
+        wedge = create_extruded_card(f"D7_CanopyPanel_{k}", wedge_pts, 0.026, mat_w, pal["edge"], bevel_width=0.003)
+        link_obj(wedge, col, pivot, loc=(wx, wy, 0.68), rot=(math.radians(32), 0.0, ang + math.pi * 0.5))
+
+        # Golden scalloped valence trim + under-eave glowing mini lantern
+        link_obj(make_beveled_box(f"D7_Valence_{k}", 0.45, 0.036, 0.068, pal["gold_foil"], pal["edge"], bevel_width=0.004), col, pivot, loc=(math.cos(ang) * 0.57, math.sin(ang) * 0.57, 0.615), rot=(0.0, 0.0, ang + math.pi * 0.5))
+        if k % 2 == 0:
+            link_obj(make_beveled_box(f"D7_Lantern_Eave_{k}", 0.065, 0.065, 0.065, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.004), col, pivot, loc=(math.cos(ang) * 0.50, math.sin(ang) * 0.50, 0.595))
+
+    # Top golden crown & origami star finial + Carousel_Top emitter anchor
+    link_obj(make_beveled_box("D7_CrownCap", 0.22, 0.22, 0.075, pal["gold_foil"], pal["edge"], bevel_width=0.006), col, pivot, loc=(0.0, 0.0, 0.99))
+    star_pts = []
+    for i in range(10):
+        a = math.radians(i * 36.0 + 90.0)
+        r = 0.13 if i % 2 == 0 else 0.055
+        star_pts.append((math.cos(a) * r, math.sin(a) * r))
+    finial = create_extruded_card("D7_CrownStar", star_pts, 0.036, pal["gold_foil"], pal["edge"], bevel_width=0.003)
+    stand_upright(finial)
+    link_obj(finial, col, pivot, loc=(0.0, 0.0, 1.18))
+    create_empty("Carousel_Top", col, parent=rotor_h, loc=(0.0, 0.0, 1.14))
+
+    return col, root
+
+
 def export_model(col, root, filename):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in col.objects:
@@ -830,6 +928,7 @@ def main():
         ("4", build_day4_snow_log_cabin, "advent_day4.glb"),
         ("5", build_day5_gingerbread_bakery, "advent_day5.glb"),
         ("6", build_day6_skating_pond, "advent_day6.glb"),
+        ("7", build_day7_christmas_carousel, "advent_day7.glb"),
     ]
     for day_id, builder, fname in builders:
         if only_day and day_id != only_day:
