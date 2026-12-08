@@ -18,7 +18,7 @@ import {
   buildCollectibleBell,
 } from './AdventModels.js';
 
-const LANTERN_POOL_SIZE = 7;
+const LANTERN_POOL_SIZE = 8;
 const LANTERN_COLOR = 0xffb347;
 const LANTERN_INTENSITY = 0.92;
 const LANTERN_DISTANCE = 4.4;
@@ -69,6 +69,11 @@ export class AdventTileManager {
     this._carouselPivot = null;
     this._carouselSteeds = [];
     this._carouselBoost = 0;
+    this._nutcrackerPivot = null;
+    this._nutcrackerBaseY = 0;
+    this._nutcrackerArmL = null;
+    this._nutcrackerArmR = null;
+    this._nutcrackerBoost = 0;
 
     this._bells = [];
     this._particles = [];
@@ -114,6 +119,7 @@ export class AdventTileManager {
       const animator = new TileFoldAnimator(group, dayMeta, this.onFoldEvent);
       const lanternObject = dayMeta.implemented ? findNamedObject(group, 'Lantern') : null;
       const emitterNode =
+        findNamedObject(group, 'Nutcracker_Top') ||
         findNamedObject(group, 'Carousel_Top') ||
         findNamedObject(group, 'Arch_Top') ||
         findNamedObject(group, 'Chimney_Top') ||
@@ -134,6 +140,11 @@ export class AdventTileManager {
             });
           }
         });
+      } else if (dayMeta.day === 8) {
+        this._nutcrackerPivot = findNamedObject(group, 'Nutcracker_Pivot');
+        this._nutcrackerBaseY = this._nutcrackerPivot ? this._nutcrackerPivot.position.y : 0;
+        this._nutcrackerArmL = findNamedObject(group, 'Nutcracker_Arm_L');
+        this._nutcrackerArmR = findNamedObject(group, 'Nutcracker_Arm_R');
       }
 
       const hitMesh = new THREE.Mesh(hitGeo, hitMat);
@@ -238,6 +249,8 @@ export class AdventTileManager {
       origin.set(entry.meta.worldX, 0.36, entry.meta.worldZ);
     } else if (entry.day === 7) {
       origin.set(entry.meta.worldX, 1.08, entry.meta.worldZ);
+    } else if (entry.day === 8) {
+      origin.set(entry.meta.worldX, 0.86, entry.meta.worldZ);
     } else if (entry.emitterNode) {
       entry.emitterNode.getWorldPosition(origin);
     }
@@ -245,7 +258,8 @@ export class AdventTileManager {
     const isSmoke = entry.day === 2 || entry.day === 4 || entry.day === 5;
     const isFrost = entry.day === 6;
     const isCarousel = entry.day === 7;
-    const count = isSmoke ? 8 : isFrost || isCarousel ? 12 : 9;
+    const isNutcracker = entry.day === 8;
+    const count = isSmoke ? 8 : isFrost || isCarousel || isNutcracker ? 12 : 9;
 
     for (let i = 0; i < count; i++) {
       const color = isSmoke
@@ -264,9 +278,15 @@ export class AdventTileManager {
               : i % 3 === 1
                 ? 0xb8332a
                 : 0x62d098
-            : i % 2 === 0
-              ? 0xffd27a
-              : 0xb8332a;
+            : isNutcracker
+              ? i % 3 === 0
+                ? 0xffd27a
+                : i % 3 === 1
+                  ? 0xb8332a
+                  : 0x457be8
+              : i % 2 === 0
+                ? 0xffd27a
+                : 0xb8332a;
       const mat = new THREE.MeshBasicMaterial({
         color,
         transparent: true,
@@ -326,6 +346,8 @@ export class AdventTileManager {
       this._skaterBoost = 3.2;
     } else if (day === 7) {
       this._carouselBoost = 3.0;
+    } else if (day === 8) {
+      this._nutcrackerBoost = 1.6;
     }
     this._glowPulseTimers.set(day, 0.75);
     this._spawnPokeParticles(entry);
@@ -500,6 +522,21 @@ export class AdventTileManager {
       }
       if (this._carouselBoost > 0) {
         this._carouselBoost = Math.max(0, this._carouselBoost - safeDt * 2.2);
+      }
+    }
+
+    // 2d. Day 8 marching nutcracker & drumming arms
+    if (this._nutcrackerPivot && this.openedDays.has(8)) {
+      const tempo = 6.2 + this._nutcrackerBoost * 4.5;
+      const sway = Math.sin(this._beaconClock * 4.4) * (0.055 + this._nutcrackerBoost * 0.03);
+      this._nutcrackerPivot.rotation.z = sway;
+      this._nutcrackerPivot.position.y =
+        this._nutcrackerBaseY + Math.abs(Math.sin(this._beaconClock * 4.4)) * 0.022;
+      const swing = Math.sin(this._beaconClock * tempo) * (0.28 + this._nutcrackerBoost * 0.14);
+      if (this._nutcrackerArmL) this._nutcrackerArmL.rotation.x = swing;
+      if (this._nutcrackerArmR) this._nutcrackerArmR.rotation.x = -swing;
+      if (this._nutcrackerBoost > 0) {
+        this._nutcrackerBoost = Math.max(0, this._nutcrackerBoost - safeDt * 1.4);
       }
     }
 

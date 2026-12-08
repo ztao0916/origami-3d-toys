@@ -150,6 +150,8 @@ def init_christmas_palette():
         "stone": make_paper_material("Mat_StonePaper", 0xC4BCAE, roughness=0.95),
         "ice_pond": make_paper_material("Mat_IcePond", 0xA9D7EE, roughness=0.22, normal_strength=0.18),
         "ice_deep": make_paper_material("Mat_IceDeep", 0x6BB0D6, roughness=0.32, normal_strength=0.25),
+        "royal_blue": make_paper_material("Mat_RoyalBlue", 0x26487A, roughness=0.92),
+        "charcoal": make_paper_material("Mat_CharcoalPaper", 0x22262E, roughness=0.92),
         "copper": make_paper_material("Mat_CopperPaper", 0xC67B43, roughness=0.68, metallic=0.12),
         "gold_foil": make_paper_material("Mat_GoldFoil", 0xE5B44B, roughness=0.52, metallic=0.18, normal_strength=0.3),
         "lantern_glow": make_paper_material(
@@ -902,6 +904,109 @@ def build_day7_christmas_carousel():
     return col, root
 
 
+def build_day8_nutcracker_drum():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day8_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day8", col)
+
+    # 1. Toy Drum Bandstand Base, Flanking Snare Drums & Sentry Lanterns
+    stage_h = create_empty("Hinge_Fold_DrumStage", col, parent=root, loc=(0.0, 0.0, 0.025))
+    build_snow_mound_plate("D8_SnowRim", col, stage_h, (0.0, 0.0, 0.0), 0.76, 0.74, 0.036, pal)
+
+    oct_drum = [(math.cos(i * math.pi / 4.0) * 0.54, math.sin(i * math.pi / 4.0) * 0.54) for i in range(8)]
+    oct_rim = [(math.cos(i * math.pi / 4.0) * 0.58, math.sin(i * math.pi / 4.0) * 0.58) for i in range(8)]
+
+    bot_rim = create_extruded_card("D8_DrumRimBot", oct_rim, 0.036, pal["gold_foil"], pal["edge"], bevel_width=0.004)
+    for v in bot_rim.data.vertices:
+        v.co.z += 0.018
+    bot_rim.data.update()
+    link_obj(bot_rim, col, stage_h, loc=(0.0, 0.0, 0.032))
+
+    shell = create_extruded_card("D8_DrumShell", oct_drum, 0.20, pal["red"], pal["edge"], bevel_width=0.005)
+    for v in shell.data.vertices:
+        v.co.z += 0.10
+    shell.data.update()
+    link_obj(shell, col, stage_h, loc=(0.0, 0.0, 0.068))
+
+    top_head = create_extruded_card("D8_DrumHead", oct_rim, 0.038, pal["snow"], pal["gold_foil"], bevel_width=0.004)
+    for v in top_head.data.vertices:
+        v.co.z += 0.019
+    top_head.data.update()
+    link_obj(top_head, col, stage_h, loc=(0.0, 0.0, 0.268))
+
+    # Diagonal golden drum-rope struts around shell
+    for k in range(8):
+        ang = k * (math.pi / 4.0)
+        cx = math.cos(ang) * 0.525
+        cy = math.sin(ang) * 0.525
+        tilt = math.radians(22) if k % 2 == 0 else math.radians(-22)
+        link_obj(make_beveled_box(f"D8_DrumCord_{k}", 0.028, 0.028, 0.21, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, stage_h, loc=(cx, cy, 0.068), rot=(0.0, tilt, ang))
+
+    # Front step & flanking mini snare drums + sentry lantern posts
+    link_obj(make_beveled_box("D8_FrontStep", 0.34, 0.16, 0.045, pal["royal_blue"], pal["gold_foil"], bevel_width=0.004), col, stage_h, loc=(0.0, -0.60, 0.025))
+    for sx, smat, sname in [(-0.54, pal["royal_blue"], "L"), (0.54, pal["red"], "R")]:
+        link_obj(make_beveled_box(f"D8_SideDrum_{sname}", 0.20, 0.20, 0.14, smat, pal["gold_foil"], bevel_width=0.005), col, stage_h, loc=(sx, -0.34, 0.03))
+        link_obj(make_beveled_box(f"D8_SideDrumTop_{sname}", 0.22, 0.22, 0.025, pal["snow"], pal["gold_foil"], bevel_width=0.003), col, stage_h, loc=(sx, -0.34, 0.17))
+
+    for lx, lname in [(-0.58, "L"), (0.58, "R")]:
+        link_obj(make_beveled_box(f"D8_Post_{lname}", 0.052, 0.052, 0.40, pal["pine_dark"], pal["edge"], bevel_width=0.003), col, stage_h, loc=(lx, -0.02, 0.03))
+        link_obj(make_beveled_box(f"D8_Lantern_Sentry{lname}", 0.10, 0.10, 0.11, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.005), col, stage_h, loc=(lx, -0.02, 0.43))
+        link_obj(make_beveled_box(f"D8_PostCap_{lname}", 0.13, 0.13, 0.038, pal["red"], pal["edge"], bevel_width=0.004), col, stage_h, loc=(lx, -0.02, 0.54))
+
+    # 2. Origami Nutcracker Soldier (Nutcracker_Pivot + Arm_L/R animated in AdventTileManager)
+    nut_h = create_empty("Hinge_Fold_Nutcracker", col, parent=root, loc=(0.0, 0.0, 0.33))
+    pivot = create_empty("Nutcracker_Pivot", col, parent=nut_h, loc=(0.0, 0.0, 0.0))
+
+    # Tall charcoal boots, gold cuffs & royal-blue trousers
+    for bx, bname in [(-0.088, "L"), (0.088, "R")]:
+        link_obj(make_beveled_box(f"D8_BootFoot_{bname}", 0.105, 0.16, 0.055, pal["charcoal"], pal["edge"], bevel_width=0.004), col, pivot, loc=(bx, -0.025, 0.0))
+        link_obj(make_beveled_box(f"D8_BootShaft_{bname}", 0.095, 0.10, 0.13, pal["charcoal"], pal["edge"], bevel_width=0.004), col, pivot, loc=(bx, 0.0, 0.055))
+        link_obj(make_beveled_box(f"D8_BootTrim_{bname}", 0.105, 0.11, 0.028, pal["gold_foil"], pal["edge"], bevel_width=0.003), col, pivot, loc=(bx, 0.0, 0.17))
+        link_obj(make_beveled_box(f"D8_Leg_{bname}", 0.088, 0.092, 0.10, pal["royal_blue"], pal["edge"], bevel_width=0.003), col, pivot, loc=(bx, 0.0, 0.195))
+
+    # Crimson military coat + royal-blue chest placket + gold belt & epaulettes
+    link_obj(make_beveled_box("D8_CoatSkirt", 0.31, 0.21, 0.11, pal["red_dark"], pal["edge"], bevel_width=0.005), col, pivot, loc=(0.0, 0.0, 0.28))
+    link_obj(make_beveled_box("D8_CoatTorso", 0.29, 0.20, 0.25, pal["red"], pal["edge"], bevel_width=0.006), col, pivot, loc=(0.0, 0.0, 0.38))
+    link_obj(make_beveled_box("D8_ChestPlacket", 0.15, 0.036, 0.21, pal["royal_blue"], pal["gold_foil"], bevel_width=0.003), col, pivot, loc=(0.0, -0.095, 0.40))
+    link_obj(make_beveled_box("D8_GoldBelt", 0.31, 0.22, 0.042, pal["gold_foil"], pal["edge"], bevel_width=0.004), col, pivot, loc=(0.0, 0.0, 0.375))
+    for bz in (0.45, 0.51, 0.57):
+        link_obj(make_beveled_box(f"D8_Button_{bz:.2f}", 0.034, 0.026, 0.028, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, pivot, loc=(0.0, -0.112, bz))
+
+    for ex, ename in [(-0.185, "L"), (0.185, "R")]:
+        link_obj(make_beveled_box(f"D8_Epaulette_{ename}", 0.11, 0.13, 0.042, pal["gold_foil"], pal["edge"], bevel_width=0.004), col, pivot, loc=(ex, 0.0, 0.595))
+
+    # Articulated Drumming Arms + Drumsticks
+    for ax, aname in [(-0.185, "L"), (0.185, "R")]:
+        arm = create_empty(f"Nutcracker_Arm_{aname}", col, parent=pivot, loc=(ax, 0.0, 0.555))
+        link_obj(make_beveled_box(f"D8_Sleeve_{aname}", 0.078, 0.19, 0.082, pal["red"], pal["edge"], origin_bottom=False, bevel_width=0.004), col, arm, loc=(0.0, -0.075, -0.03), rot=(math.radians(22), 0.0, 0.0))
+        link_obj(make_beveled_box(f"D8_Cuff_{aname}", 0.086, 0.045, 0.09, pal["snow"], pal["edge"], origin_bottom=False, bevel_width=0.003), col, arm, loc=(0.0, -0.165, -0.065), rot=(math.radians(22), 0.0, 0.0))
+        link_obj(make_beveled_box(f"D8_Stick_{aname}", 0.026, 0.22, 0.026, pal["wood_warm"], pal["edge"], origin_bottom=False, bevel_width=0.002), col, arm, loc=(0.0, -0.24, -0.095), rot=(math.radians(22), 0.0, 0.0))
+        link_obj(make_beveled_box(f"D8_StickTip_{aname}", 0.042, 0.042, 0.042, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.004), col, arm, loc=(0.0, -0.34, -0.135))
+
+    # Head, Mustache, Beard & Tall Charcoal Shako Hat
+    link_obj(make_beveled_box("D8_Collar", 0.18, 0.16, 0.04, pal["snow"], pal["edge"], bevel_width=0.003), col, pivot, loc=(0.0, 0.0, 0.62))
+    link_obj(make_beveled_box("D8_Head", 0.21, 0.19, 0.20, pal["edge"], pal["snow"], bevel_width=0.006), col, pivot, loc=(0.0, 0.0, 0.65))
+    link_obj(make_beveled_box("D8_Nose", 0.038, 0.055, 0.052, pal["wood_warm"], pal["edge"], bevel_width=0.003), col, pivot, loc=(0.0, -0.105, 0.73))
+    for ex, ename in [(-0.052, "L"), (0.052, "R")]:
+        link_obj(make_beveled_box(f"D8_Eye_{ename}", 0.028, 0.024, 0.028, pal["charcoal"], pal["edge"], bevel_width=0.002), col, pivot, loc=(ex, -0.095, 0.765))
+        link_obj(make_beveled_box(f"D8_Cheek_{ename}", 0.036, 0.022, 0.028, pal["red"], pal["edge"], bevel_width=0.002), col, pivot, loc=(ex * 1.25, -0.095, 0.725))
+
+    link_obj(make_beveled_box("D8_Mustache", 0.26, 0.048, 0.048, pal["snow"], pal["edge"], bevel_width=0.004), col, pivot, loc=(0.0, -0.108, 0.695))
+    link_obj(make_beveled_box("D8_Beard", 0.15, 0.045, 0.13, pal["snow"], pal["edge"], bevel_width=0.004), col, pivot, loc=(0.0, -0.102, 0.585))
+
+    # Tall Charcoal Shako Hat + Crimson Band + Golden Star Emblem + Top Plume
+    link_obj(make_beveled_box("D8_HatBrim", 0.25, 0.24, 0.032, pal["charcoal"], pal["edge"], bevel_width=0.004), col, pivot, loc=(0.0, -0.02, 0.84))
+    link_obj(make_beveled_box("D8_HatBand", 0.24, 0.21, 0.052, pal["red"], pal["edge"], bevel_width=0.004), col, pivot, loc=(0.0, 0.0, 0.865))
+    link_obj(make_beveled_box("D8_HatCrown", 0.23, 0.20, 0.22, pal["charcoal"], pal["edge"], bevel_width=0.006), col, pivot, loc=(0.0, 0.0, 0.91))
+    link_obj(make_beveled_box("D8_HatBadge", 0.075, 0.035, 0.075, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.003), col, pivot, loc=(0.0, -0.105, 1.00), rot=(0.0, math.radians(45), 0.0))
+    link_obj(make_beveled_box("D8_HatPlume", 0.085, 0.085, 0.09, pal["snow"], pal["gold_foil"], bevel_width=0.008), col, pivot, loc=(0.0, 0.0, 1.125))
+
+    create_empty("Nutcracker_Top", col, parent=nut_h, loc=(0.0, 0.0, 1.22))
+
+    return col, root
+
+
 def export_model(col, root, filename):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in col.objects:
@@ -929,6 +1034,7 @@ def main():
         ("5", build_day5_gingerbread_bakery, "advent_day5.glb"),
         ("6", build_day6_skating_pond, "advent_day6.glb"),
         ("7", build_day7_christmas_carousel, "advent_day7.glb"),
+        ("8", build_day8_nutcracker_drum, "advent_day8.glb"),
     ]
     for day_id, builder, fname in builders:
         if only_day and day_id != only_day:

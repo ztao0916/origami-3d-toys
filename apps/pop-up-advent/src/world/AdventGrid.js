@@ -3,9 +3,9 @@ export const TILE_SIZE = 2.0;
 export const HALF_SPAN = (GRID_SIZE * TILE_SIZE) * 0.5; // 5.0
 export const STORAGE_KEY = 'pop_up_advent_state_v2';
 
-export const IMPLEMENTED_DAYS = new Set([1, 2, 3, 4, 5, 6, 7]);
-export const DEFAULT_INTRO_DAYS = [1, 2, 3, 4, 5, 6];
-export const FEATURED_TODAY_DAY = 7;
+export const IMPLEMENTED_DAYS = new Set([1, 2, 3, 4, 5, 6, 7, 8]);
+export const DEFAULT_INTRO_DAYS = [1, 2, 3, 4, 5, 6, 7];
+export const FEATURED_TODAY_DAY = 8;
 
 export const BELL_SPAWNS = [
   { id: 1, x: -2.95, z: -2.95, label: 'Pine Meadow Bell' },
@@ -48,6 +48,10 @@ export const ADVENT_DAYS = Array.from({ length: 25 }, (_, index) => {
     7: {
       title: 'Origami Carousel',
       note: 'Happy Dec 7! A red-and-cream striped canopy spinning four festive paper steeds beneath a golden star—tap for music-box sparkles!',
+    },
+    8: {
+      title: 'Nutcracker Drumstand',
+      note: 'Happy Dec 8! A crimson-and-royal-blue origami nutcracker soldier marching atop a gilded toy drum—tap for drumroll confetti!',
     },
   };
 
