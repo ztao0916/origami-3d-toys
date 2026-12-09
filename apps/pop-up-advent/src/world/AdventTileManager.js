@@ -18,7 +18,7 @@ import {
   buildCollectibleBell,
 } from './AdventModels.js';
 
-const LANTERN_POOL_SIZE = 8;
+const LANTERN_POOL_SIZE = 9;
 const LANTERN_COLOR = 0xffb347;
 const LANTERN_INTENSITY = 0.92;
 const LANTERN_DISTANCE = 4.4;
@@ -74,6 +74,11 @@ export class AdventTileManager {
     this._nutcrackerArmL = null;
     this._nutcrackerArmR = null;
     this._nutcrackerBoost = 0;
+    this._sleighPivot = null;
+    this._sleighBaseY = 0;
+    this._reindeerPivot = null;
+    this._reindeerBaseY = 0;
+    this._sleighBoost = 0;
 
     this._bells = [];
     this._particles = [];
@@ -119,6 +124,7 @@ export class AdventTileManager {
       const animator = new TileFoldAnimator(group, dayMeta, this.onFoldEvent);
       const lanternObject = dayMeta.implemented ? findNamedObject(group, 'Lantern') : null;
       const emitterNode =
+        findNamedObject(group, 'Sleigh_Top') ||
         findNamedObject(group, 'Nutcracker_Top') ||
         findNamedObject(group, 'Carousel_Top') ||
         findNamedObject(group, 'Arch_Top') ||
@@ -145,6 +151,11 @@ export class AdventTileManager {
         this._nutcrackerBaseY = this._nutcrackerPivot ? this._nutcrackerPivot.position.y : 0;
         this._nutcrackerArmL = findNamedObject(group, 'Nutcracker_Arm_L');
         this._nutcrackerArmR = findNamedObject(group, 'Nutcracker_Arm_R');
+      } else if (dayMeta.day === 9) {
+        this._sleighPivot = findNamedObject(group, 'Sleigh_Pivot');
+        this._sleighBaseY = this._sleighPivot ? this._sleighPivot.position.y : 0;
+        this._reindeerPivot = findNamedObject(group, 'Reindeer_Pivot');
+        this._reindeerBaseY = this._reindeerPivot ? this._reindeerPivot.position.y : 0;
       }
 
       const hitMesh = new THREE.Mesh(hitGeo, hitMat);
@@ -251,6 +262,8 @@ export class AdventTileManager {
       origin.set(entry.meta.worldX, 1.08, entry.meta.worldZ);
     } else if (entry.day === 8) {
       origin.set(entry.meta.worldX, 0.86, entry.meta.worldZ);
+    } else if (entry.day === 9) {
+      origin.set(entry.meta.worldX, 0.68, entry.meta.worldZ);
     } else if (entry.emitterNode) {
       entry.emitterNode.getWorldPosition(origin);
     }
@@ -259,7 +272,8 @@ export class AdventTileManager {
     const isFrost = entry.day === 6;
     const isCarousel = entry.day === 7;
     const isNutcracker = entry.day === 8;
-    const count = isSmoke ? 8 : isFrost || isCarousel || isNutcracker ? 12 : 9;
+    const isSleigh = entry.day === 9;
+    const count = isSmoke ? 8 : isFrost || isCarousel || isNutcracker || isSleigh ? 12 : 9;
 
     for (let i = 0; i < count; i++) {
       const color = isSmoke
@@ -272,7 +286,7 @@ export class AdventTileManager {
             : i % 3 === 1
               ? 0xf2fbff
               : 0xffd27a
-          : isCarousel
+          : isCarousel || isSleigh
             ? i % 3 === 0
               ? 0xffd27a
               : i % 3 === 1
@@ -348,6 +362,8 @@ export class AdventTileManager {
       this._carouselBoost = 3.0;
     } else if (day === 8) {
       this._nutcrackerBoost = 1.6;
+    } else if (day === 9) {
+      this._sleighBoost = 1.8;
     }
     this._glowPulseTimers.set(day, 0.75);
     this._spawnPokeParticles(entry);
@@ -537,6 +553,22 @@ export class AdventTileManager {
       if (this._nutcrackerArmR) this._nutcrackerArmR.rotation.x = -swing;
       if (this._nutcrackerBoost > 0) {
         this._nutcrackerBoost = Math.max(0, this._nutcrackerBoost - safeDt * 1.4);
+      }
+    }
+
+    // 2e. Day 9 galloping reindeer & Santa sleigh
+    if (this._sleighPivot && this._reindeerPivot && this.openedDays.has(9)) {
+      const pace = 5.4 + this._sleighBoost * 4.2;
+      const gallop = Math.sin(this._beaconClock * pace);
+      const sleighPhase = Math.sin(this._beaconClock * pace - 0.6);
+      this._reindeerPivot.position.y =
+        this._reindeerBaseY + Math.abs(gallop) * (0.042 + this._sleighBoost * 0.028);
+      this._reindeerPivot.rotation.z = gallop * (0.085 + this._sleighBoost * 0.045);
+      this._sleighPivot.position.y =
+        this._sleighBaseY + Math.abs(sleighPhase) * (0.022 + this._sleighBoost * 0.015);
+      this._sleighPivot.rotation.z = sleighPhase * (0.042 + this._sleighBoost * 0.02);
+      if (this._sleighBoost > 0) {
+        this._sleighBoost = Math.max(0, this._sleighBoost - safeDt * 1.5);
       }
     }
 

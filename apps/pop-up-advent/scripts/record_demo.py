@@ -67,7 +67,7 @@ def synthesize_fallback_wav(wav_path, duration_s, events):
         for idx, hz in enumerate([1046.5, 1318.5, 1567.98]):
             add_chime(t0 + idx * 0.075, hz, dur=0.45, gain=0.20)
 
-    scale = {1: 659.25, 2: 783.99, 3: 880.0, 4: 1046.5, 5: 523.25, 6: 587.33, 7: 659.25, 8: 783.99}
+    scale = {1: 659.25, 2: 783.99, 3: 880.0, 4: 1046.5, 5: 523.25, 6: 587.33, 7: 659.25, 8: 783.99, 9: 659.25}
     for kind, t_ev, arg in events:
         if kind == "fold":
             add_fold(t_ev)
@@ -96,8 +96,8 @@ def main():
         shutil.rmtree(TMP_DIR)
     os.makedirs(TMP_DIR, exist_ok=True)
 
-    mp4_path = os.path.join(OUT_DIR, "pop-up-advent-day8.mp4")
-    cover_path = os.path.join(OUT_DIR, "pop-up-advent-day8-cover.png")
+    mp4_path = os.path.join(OUT_DIR, "pop-up-advent-day9.mp4")
+    cover_path = os.path.join(OUT_DIR, "pop-up-advent-day9-cover.png")
     raw_audio_webm = os.path.join(TMP_DIR, "raw_audio.webm")
     fallback_wav = os.path.join(TMP_DIR, "fallback_audio.wav")
 
@@ -145,7 +145,7 @@ def main():
             }"""
         )
 
-        # Scheduled timestamps of Day 1-7 intro fold+chimes (0.25s..1.57s)
+        # Scheduled timestamps of Day 1-8 intro fold+chimes (0.25s..1.79s)
         audio_events.extend([
             ("fold", 0.25, 1),
             ("fold", 0.47, 2),
@@ -154,27 +154,28 @@ def main():
             ("fold", 1.13, 5),
             ("fold", 1.35, 6),
             ("fold", 1.57, 7),
+            ("fold", 1.79, 8),
         ])
 
-        # 0-2.7s: Overview establishing shot (Day 1-7 stand up, edge lights glow, snow falls, Day 8 pulses)
-        time.sleep(2.7)
+        # 0-2.8s: Overview establishing shot (Day 1-8 stand up, edge lights glow, snow falls, Day 9 pulses)
+        time.sleep(2.8)
 
-        # 2.7-6.6s: Switch to View: Follow close-up & pick up Bell #2 (-1.0, -2.95) next to Day 8
+        # 2.8-6.9s: Switch to View: Follow close-up & pick up Bell #3 via aisle intersection (3.0, -3.0)
         page.click('[data-action="view"]')
         time.sleep(1.7)
-        bell_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(-1.0, -2.95, 0.02)")
+        bell_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(3.0, -3.0, 0.0)")
         page.mouse.click(bell_pt["x"], bell_pt["y"])
         time.sleep(2.15)
-        audio_events.append(("bell", time.monotonic() - t_action_start - 0.15, 2))
+        audio_events.append(("bell", time.monotonic() - t_action_start - 0.15, 3))
         time.sleep(0.25)
 
-        # 6.2-8.1s: Click Day 8 (0.0, -2.0) to pop open Nutcracker Drumstand + Note Card
-        d8_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(0.0, -2.0, 0.14)")
-        page.mouse.click(d8_pt["x"], d8_pt["y"])
-        audio_events.append(("fold", time.monotonic() - t_action_start, 8))
+        # 6.9-8.8s: Click Day 9 (2.0, -2.0) to pop open Reindeer Sleigh + Note Card
+        d9_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(2.0, -2.0, 0.14)")
+        page.mouse.click(d9_pt["x"], d9_pt["y"])
+        audio_events.append(("fold", time.monotonic() - t_action_start, 9))
         time.sleep(1.9)
 
-        # 8.1-10.4s: Slight zoom out & smooth drag orbit to showcase Nutcracker drumming beside Day 7
+        # 8.8-11.0s: Slight zoom out & smooth drag orbit to showcase Reindeer & Sleigh beside Day 8 & Day 4
         page.mouse.move(640, 360)
         page.mouse.wheel(0, 170)
         time.sleep(0.25)
@@ -182,18 +183,18 @@ def main():
         page.mouse.down()
         for step in range(1, 26):
             frac = step / 25.0
-            page.mouse.move(640 + 75 * frac, 360 + 18 * frac)
+            page.mouse.move(640 + 80 * frac, 360 + 18 * frac)
             time.sleep(0.045)
         page.mouse.up()
         time.sleep(0.55)
 
-        # 10.4-12.6s: Poke Day 8 Nutcracker Drumstand for drumroll confetti & faster beat, then capture cover
-        poke_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(0.0, -2.0, 0.20)")
+        # 11.0-13.0s: Poke Day 9 Reindeer Sleigh for festive stardust & gallop boost, then capture cover
+        poke_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(2.0, -2.0, 0.20)")
         page.mouse.click(poke_pt["x"], poke_pt["y"])
-        audio_events.append(("poke", time.monotonic() - t_action_start, 8))
+        audio_events.append(("poke", time.monotonic() - t_action_start, 9))
         time.sleep(0.30)
 
-        # Capture 1280x720 highlight cover screenshot with Day 8 Nutcracker, confetti & Note Card
+        # Capture 1280x720 highlight cover screenshot with Day 9 Reindeer Sleigh, stardust & Note Card
         page.screenshot(path=cover_path)
         time.sleep(1.5)
 

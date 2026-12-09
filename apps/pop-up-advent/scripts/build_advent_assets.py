@@ -1007,6 +1007,112 @@ def build_day8_nutcracker_drum():
     return col, root
 
 
+def build_day9_reindeer_sleigh():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day9_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day9", col)
+
+    yaw = math.radians(22.0)
+
+    # 1. Snow Drift Trail, North Pole Postbox & Glowing Path Lantern
+    road_h = create_empty("Hinge_Fold_SleighRoad", col, parent=root, loc=(0.0, 0.0, 0.025))
+    build_snow_mound_plate("D9_SnowDrift", col, road_h, (0.0, 0.0, 0.0), 0.76, 0.68, 0.036, pal)
+
+    # Ski tracks in cool snow along sleigh heading
+    for ty in (-0.15, 0.15):
+        track = make_beveled_box(f"D9_Track_{ty:.2f}", 1.10, 0.045, 0.012, pal["snow_cool"], pal["edge"], bevel_width=0.002)
+        link_obj(track, col, road_h, loc=(0.0, ty, 0.032), rot=(0.0, 0.0, yaw))
+
+    # North Pole red postbox at back-right
+    post_h = create_empty("Hinge_Fold_Postbox", col, parent=root, loc=(0.56, 0.34, 0.025), rot=(0.0, 0.0, -0.25))
+    link_obj(make_beveled_box("D9_PostStand", 0.06, 0.06, 0.18, pal["wood"], pal["edge"], bevel_width=0.003), col, post_h)
+    link_obj(make_beveled_box("D9_PostBody", 0.16, 0.14, 0.22, pal["red"], pal["edge"], bevel_width=0.005), col, post_h, loc=(0.0, 0.0, 0.18))
+    link_obj(make_beveled_box("D9_PostSnow", 0.18, 0.16, 0.042, pal["snow"], pal["edge"], bevel_width=0.005), col, post_h, loc=(0.0, 0.0, 0.40))
+    link_obj(make_beveled_box("D9_PostSlot", 0.11, 0.028, 0.032, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, post_h, loc=(0.0, -0.075, 0.31))
+
+    # Warm glowing snowy path lantern at back-left
+    lamp_h = create_empty("Hinge_Fold_PathLantern", col, parent=root, loc=(-0.56, 0.32, 0.025))
+    link_obj(make_beveled_box("D9_LampPost", 0.052, 0.052, 0.38, pal["pine_dark"], pal["edge"], bevel_width=0.003), col, lamp_h)
+    link_obj(make_beveled_box("D9_Lantern_Path", 0.10, 0.10, 0.11, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.005), col, lamp_h, loc=(0.0, 0.0, 0.38))
+    link_obj(make_beveled_box("D9_LampCap", 0.13, 0.13, 0.038, pal["snow"], pal["edge"], bevel_width=0.004), col, lamp_h, loc=(0.0, 0.0, 0.49))
+
+    # 2. Santa's Crimson & Gold Sleigh (Sleigh_Pivot animated in AdventTileManager)
+    sleigh_h = create_empty("Hinge_Fold_Sleigh", col, parent=root, loc=(0.28, 0.12, 0.032), rot=(0.0, 0.0, yaw))
+    s_pivot = create_empty("Sleigh_Pivot", col, parent=sleigh_h, loc=(0.0, 0.0, 0.0))
+
+    # Golden sleigh runners + curled front prows
+    for ry, rname in [(-0.15, "L"), (0.15, "R")]:
+        link_obj(make_beveled_box(f"D9_Runner_{rname}", 0.64, 0.032, 0.032, pal["gold_foil"], pal["edge"], bevel_width=0.003), col, s_pivot, loc=(0.0, ry, 0.0))
+        link_obj(make_beveled_box(f"D9_RunnerCurl_{rname}", 0.14, 0.032, 0.032, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.003), col, s_pivot, loc=(-0.34, ry, 0.055), rot=(0.0, math.radians(42), 0.0))
+        link_obj(make_beveled_box(f"D9_RunnerStrutF_{rname}", 0.032, 0.032, 0.095, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, s_pivot, loc=(-0.18, ry, 0.025))
+        link_obj(make_beveled_box(f"D9_RunnerStrutB_{rname}", 0.032, 0.032, 0.095, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, s_pivot, loc=(0.18, ry, 0.025))
+
+    # Crimson sleigh side walls (extruded side profile) + wood deck + gold backrest trim
+    sleigh_pts = [
+        (-0.28, 0.14),
+        (-0.20, 0.0),
+        (0.26, 0.0),
+        (0.34, 0.31),
+        (0.20, 0.28),
+        (-0.04, 0.14),
+        (-0.24, 0.21),
+    ]
+    for sy, sname in [(-0.145, "L"), (0.145, "R")]:
+        side_wall = create_extruded_card(f"D9_SleighSide_{sname}", sleigh_pts, 0.032, pal["red"], pal["gold_foil"], bevel_width=0.004)
+        stand_upright(side_wall)
+        link_obj(side_wall, col, s_pivot, loc=(0.0, sy, 0.10))
+
+    link_obj(make_beveled_box("D9_SleighDeck", 0.50, 0.28, 0.045, pal["wood_warm"], pal["edge"], bevel_width=0.004), col, s_pivot, loc=(0.02, 0.0, 0.10))
+    link_obj(make_beveled_box("D9_SleighBack", 0.05, 0.30, 0.26, pal["red_dark"], pal["gold_foil"], bevel_width=0.004), col, s_pivot, loc=(0.27, 0.0, 0.14), rot=(0.0, math.radians(14), 0.0))
+    link_obj(make_beveled_box("D9_SleighFront", 0.045, 0.30, 0.16, pal["red"], pal["gold_foil"], bevel_width=0.004), col, s_pivot, loc=(-0.25, 0.0, 0.14), rot=(0.0, math.radians(-22), 0.0))
+    link_obj(make_beveled_box("D9_Lantern_Sleigh", 0.075, 0.075, 0.085, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.004), col, s_pivot, loc=(-0.29, 0.0, 0.28))
+
+    # Festive wrapped gift cargo inside the sleigh bed
+    link_obj(make_beveled_box("D9_Cargo1", 0.18, 0.18, 0.15, pal["mint_candy"], pal["edge"], bevel_width=0.005), col, s_pivot, loc=(0.08, -0.03, 0.145), rot=(0.0, 0.0, 0.22))
+    link_obj(make_beveled_box("D9_Cargo1Rib", 0.19, 0.038, 0.16, pal["red"], pal["edge"], bevel_width=0.002), col, s_pivot, loc=(0.08, -0.03, 0.145), rot=(0.0, 0.0, 0.22))
+    link_obj(make_beveled_box("D9_Cargo2", 0.15, 0.15, 0.13, pal["gold_foil"], pal["edge"], bevel_width=0.005), col, s_pivot, loc=(0.14, 0.07, 0.26), rot=(0.0, 0.0, -0.35))
+    link_obj(make_beveled_box("D9_Cargo3", 0.14, 0.16, 0.11, pal["red_dark"], pal["edge"], bevel_width=0.004), col, s_pivot, loc=(-0.08, 0.04, 0.145), rot=(0.0, 0.0, -0.18))
+
+    # Golden harness reins linking sleigh to reindeer
+    for ry, rname in [(-0.08, "L"), (0.08, "R")]:
+        link_obj(make_beveled_box(f"D9_Rein_{rname}", 0.34, 0.018, 0.018, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.002), col, s_pivot, loc=(-0.42, ry, 0.23), rot=(0.0, math.radians(-8), 0.0))
+
+    # 3. Galloping Origami Reindeer (Reindeer_Pivot animated in AdventTileManager)
+    deer_h = create_empty("Hinge_Fold_Reindeer", col, parent=root, loc=(-0.295, -0.112, 0.032), rot=(0.0, 0.0, yaw))
+    d_pivot = create_empty("Reindeer_Pivot", col, parent=deer_h, loc=(0.0, 0.0, 0.0))
+
+    # Dynamic galloping legs
+    for lx, ly, tilt, lname in [
+        (-0.11, -0.055, math.radians(-28), "FL"),
+        (-0.11, 0.055, math.radians(-16), "FR"),
+        (0.11, -0.055, math.radians(24), "BL"),
+        (0.11, 0.055, math.radians(14), "BR"),
+    ]:
+        link_obj(make_beveled_box(f"D9_Leg_{lname}", 0.042, 0.042, 0.17, pal["wood_warm"], pal["edge"], origin_bottom=False, bevel_width=0.003), col, d_pivot, loc=(lx, ly, 0.12), rot=(0.0, tilt, 0.0))
+        link_obj(make_beveled_box(f"D9_Hoof_{lname}", 0.046, 0.046, 0.036, pal["charcoal"], pal["edge"], origin_bottom=False, bevel_width=0.002), col, d_pivot, loc=(lx + math.sin(tilt) * 0.075, ly, 0.045), rot=(0.0, tilt, 0.0))
+
+    # Faceted body, festive mint-green scarf + gold collar bell, tail
+    link_obj(make_beveled_box("D9_DeerBody", 0.30, 0.145, 0.155, pal["wood_warm"], pal["edge"], bevel_width=0.006), col, d_pivot, loc=(0.0, 0.0, 0.18))
+    link_obj(make_beveled_box("D9_DeerTail", 0.065, 0.055, 0.065, pal["snow"], pal["edge"], bevel_width=0.004), col, d_pivot, loc=(0.17, 0.0, 0.29), rot=(0.0, math.radians(28), 0.0))
+    link_obj(make_beveled_box("D9_DeerScarf", 0.08, 0.165, 0.055, pal["mint_candy"], pal["edge"], bevel_width=0.004), col, d_pivot, loc=(-0.12, 0.0, 0.30))
+    link_obj(make_beveled_box("D9_DeerBell", 0.048, 0.048, 0.048, pal["gold_foil"], pal["edge"], bevel_width=0.004), col, d_pivot, loc=(-0.165, 0.0, 0.275))
+
+    # Upright origami neck, sculpted head, glowing red Rudolph nose & branching gold antlers
+    link_obj(make_beveled_box("D9_DeerNeck", 0.088, 0.105, 0.17, pal["wood_warm"], pal["edge"], bevel_width=0.005), col, d_pivot, loc=(-0.13, 0.0, 0.32), rot=(0.0, math.radians(-16), 0.0))
+    link_obj(make_beveled_box("D9_DeerHead", 0.18, 0.115, 0.105, pal["wood_warm"], pal["edge"], bevel_width=0.005), col, d_pivot, loc=(-0.18, 0.0, 0.45))
+    link_obj(make_beveled_box("D9_DeerNose", 0.052, 0.052, 0.052, pal["red"], pal["gold_foil"], bevel_width=0.006), col, d_pivot, loc=(-0.275, 0.0, 0.47))
+
+    for ey, ename in [(-0.06, "L"), (0.06, "R")]:
+        link_obj(make_beveled_box(f"D9_DeerEar_{ename}", 0.045, 0.028, 0.065, pal["wood"], pal["edge"], bevel_width=0.002), col, d_pivot, loc=(-0.12, ey, 0.54), rot=(math.radians(18 if ey < 0 else -18), math.radians(16), 0.0))
+        link_obj(make_beveled_box(f"D9_AntlerMain_{ename}", 0.026, 0.026, 0.17, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, d_pivot, loc=(-0.135, ey * 0.8, 0.55), rot=(math.radians(-14 if ey < 0 else 14), math.radians(12), 0.0))
+        link_obj(make_beveled_box(f"D9_AntlerTine_{ename}", 0.085, 0.024, 0.024, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.002), col, d_pivot, loc=(-0.16, ey * 1.1, 0.64), rot=(0.0, math.radians(24), 0.0))
+
+    create_empty("Sleigh_Top", col, parent=sleigh_h, loc=(-0.25, 0.0, 0.72))
+
+    return col, root
+
+
 def export_model(col, root, filename):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in col.objects:
@@ -1035,6 +1141,7 @@ def main():
         ("6", build_day6_skating_pond, "advent_day6.glb"),
         ("7", build_day7_christmas_carousel, "advent_day7.glb"),
         ("8", build_day8_nutcracker_drum, "advent_day8.glb"),
+        ("9", build_day9_reindeer_sleigh, "advent_day9.glb"),
     ]
     for day_id, builder, fname in builders:
         if only_day and day_id != only_day:
