@@ -1113,6 +1113,90 @@ def build_day9_reindeer_sleigh():
     return col, root
 
 
+def build_day10_ferris_wheel():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day10_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day10", col)
+
+    wheel_yaw = math.radians(-18.0)
+
+    # 1. Snow Platform, Crimson Ticket Booth & Warm Path Lamp
+    base_h = create_empty("Hinge_Fold_FerrisBase", col, parent=root, loc=(0.0, 0.0, 0.025))
+    build_snow_mound_plate("D10_SnowBase", col, base_h, (0.0, 0.0, 0.0), 0.76, 0.72, 0.038, pal)
+
+    # Raised wooden boarding deck beneath the wheel
+    link_obj(make_beveled_box("D10_Deck", 0.92, 0.62, 0.045, pal["wood_warm"], pal["edge"], bevel_width=0.005), col, base_h, loc=(0.0, 0.04, 0.03), rot=(0.0, 0.0, wheel_yaw))
+
+    # Mini Christmas ticket booth (front-left)
+    booth_h = create_empty("Hinge_Fold_TicketBooth", col, parent=root, loc=(-0.56, -0.34, 0.025), rot=(0.0, 0.0, 0.32))
+    link_obj(make_beveled_box("D10_BoothBody", 0.24, 0.22, 0.26, pal["red"], pal["edge"], bevel_width=0.005), col, booth_h, loc=(0.0, 0.0, 0.02))
+    link_obj(make_beveled_box("D10_Lantern_Booth", 0.14, 0.036, 0.12, pal["lantern_glow"], pal["snow"], bevel_width=0.003), col, booth_h, loc=(0.0, -0.115, 0.12))
+    link_obj(make_beveled_box("D10_BoothRoof", 0.29, 0.27, 0.06, pal["snow"], pal["edge"], bevel_width=0.006), col, booth_h, loc=(0.0, 0.0, 0.28))
+
+    # Glowing lamp post (front-right)
+    lamp_h = create_empty("Hinge_Fold_FerrisLamp", col, parent=root, loc=(0.56, -0.34, 0.025))
+    link_obj(make_beveled_box("D10_LampPost", 0.05, 0.05, 0.38, pal["pine_dark"], pal["edge"], bevel_width=0.003), col, lamp_h)
+    link_obj(make_beveled_box("D10_Lantern_Lamp", 0.095, 0.095, 0.105, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.005), col, lamp_h, loc=(0.0, 0.0, 0.38))
+    link_obj(make_beveled_box("D10_LampCap", 0.125, 0.125, 0.036, pal["ice_deep"], pal["snow"], bevel_width=0.004), col, lamp_h, loc=(0.0, 0.0, 0.485))
+
+    # 2. A-Frame Supports & Rotating Snowflake Ferris Wheel (Ferris_Pivot)
+    ferris_h = create_empty("Hinge_Fold_FerrisWheel", col, parent=root, loc=(0.0, 0.04, 0.055), rot=(0.0, 0.0, wheel_yaw))
+
+    axle_z = 0.80
+    leg_tilt = math.atan2(0.32, axle_z)
+    leg_len = math.hypot(0.32, axle_z) + 0.04
+    for ay, aname in [(-0.18, "F"), (0.18, "B")]:
+        link_obj(make_beveled_box(f"D10_LegL_{aname}", 0.052, 0.052, leg_len, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.004), col, ferris_h, loc=(-0.16, ay, axle_z * 0.5), rot=(0.0, leg_tilt, 0.0))
+        link_obj(make_beveled_box(f"D10_LegR_{aname}", 0.052, 0.052, leg_len, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.004), col, ferris_h, loc=(0.16, ay, axle_z * 0.5), rot=(0.0, -leg_tilt, 0.0))
+        link_obj(make_beveled_box(f"D10_CrossBrace_{aname}", 0.46, 0.038, 0.038, pal["red"], pal["edge"], origin_bottom=False, bevel_width=0.003), col, ferris_h, loc=(0.0, ay, 0.24))
+
+    link_obj(make_beveled_box("D10_AxleShaft", 0.075, 0.46, 0.075, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.004), col, ferris_h, loc=(0.0, 0.0, axle_z))
+
+    pivot = create_empty("Ferris_Pivot", col, parent=ferris_h, loc=(0.0, 0.0, axle_z))
+    link_obj(make_beveled_box("D10_Lantern_Hub", 0.14, 0.14, 0.14, pal["lantern_glow"], pal["gold_foil"], origin_bottom=False, bevel_width=0.006), col, pivot, rot=(0.0, math.radians(45), 0.0))
+
+    # 12-segment twin outer golden & ice-blue rim
+    rim_r = 0.49
+    for k in range(12):
+        a_mid = (k + 0.5) * (math.pi * 2.0 / 12.0)
+        rx = math.cos(a_mid) * rim_r
+        rz = math.sin(a_mid) * rim_r
+        rim_mat = pal["gold_foil"] if k % 2 == 0 else pal["ice_deep"]
+        for ry, rname in [(-0.075, "F"), (0.075, "B")]:
+            link_obj(
+                make_beveled_box(f"D10_Rim_{rname}_{k}", 0.275, 0.028, 0.034, rim_mat, pal["edge"], origin_bottom=False, bevel_width=0.003),
+                col,
+                pivot,
+                loc=(rx, ry, rz),
+                rot=(0.0, -(a_mid + math.pi * 0.5), 0.0),
+            )
+
+    # 6 Snowflake Spokes + 6 Counter-Rotating Gondolas (Ferris_Gondola_0..5)
+    gondola_mats = [pal["red"], pal["mint_candy"], pal["ginger_gold"], pal["red"], pal["ice_deep"], pal["gold_foil"]]
+    for i in range(6):
+        ang = i * (math.pi / 3.0)
+        sx = math.cos(ang) * (rim_r * 0.5)
+        sz = math.sin(ang) * (rim_r * 0.5)
+        for ry, sname in [(-0.068, "F"), (0.068, "B")]:
+            link_obj(make_beveled_box(f"D10_Spoke_{sname}_{i}", 0.028, 0.024, rim_r, pal["snow"], pal["ice_deep"], origin_bottom=False, bevel_width=0.002), col, pivot, loc=(sx, ry, sz), rot=(0.0, math.pi * 0.5 - ang, 0.0))
+        # Snowflake crystalline cross-tine mid-spoke
+        link_obj(make_beveled_box(f"D10_FlakeTine_{i}", 0.085, 0.145, 0.032, pal["ice_pond"], pal["snow"], origin_bottom=False, bevel_width=0.003), col, pivot, loc=(sx * 1.15, 0.0, sz * 1.15), rot=(0.0, math.pi * 0.5 - ang, 0.0))
+
+        # Hanging Gondola pinned at rim
+        gx = math.cos(ang) * rim_r
+        gz = math.sin(ang) * rim_r
+        gondola = create_empty(f"Ferris_Gondola_{i}", col, parent=pivot, loc=(gx, 0.0, gz))
+        link_obj(make_beveled_box(f"D10_GonPin_{i}", 0.028, 0.16, 0.045, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.002), col, gondola, loc=(0.0, 0.0, -0.02))
+        link_obj(make_beveled_box(f"D10_GonRoof_{i}", 0.145, 0.135, 0.030, pal["snow"], pal["edge"], origin_bottom=False, bevel_width=0.004), col, gondola, loc=(0.0, 0.0, -0.055))
+        link_obj(make_beveled_box(f"D10_Lantern_Gon_{i}", 0.105, 0.10, 0.068, pal["lantern_glow"], pal["snow"], origin_bottom=False, bevel_width=0.003), col, gondola, loc=(0.0, 0.0, -0.102))
+        link_obj(make_beveled_box(f"D10_GonPod_{i}", 0.135, 0.125, 0.062, gondola_mats[i], pal["edge"], origin_bottom=False, bevel_width=0.005), col, gondola, loc=(0.0, 0.0, -0.155))
+
+    create_empty("Ferris_Top", col, parent=ferris_h, loc=(0.0, 0.0, axle_z + rim_r + 0.08))
+
+    return col, root
+
+
 def export_model(col, root, filename):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in col.objects:
@@ -1142,6 +1226,7 @@ def main():
         ("7", build_day7_christmas_carousel, "advent_day7.glb"),
         ("8", build_day8_nutcracker_drum, "advent_day8.glb"),
         ("9", build_day9_reindeer_sleigh, "advent_day9.glb"),
+        ("10", build_day10_ferris_wheel, "advent_day10.glb"),
     ]
     for day_id, builder, fname in builders:
         if only_day and day_id != only_day:

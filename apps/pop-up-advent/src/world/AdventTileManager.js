@@ -18,7 +18,7 @@ import {
   buildCollectibleBell,
 } from './AdventModels.js';
 
-const LANTERN_POOL_SIZE = 9;
+const LANTERN_POOL_SIZE = 10;
 const LANTERN_COLOR = 0xffb347;
 const LANTERN_INTENSITY = 0.92;
 const LANTERN_DISTANCE = 4.4;
@@ -79,6 +79,10 @@ export class AdventTileManager {
     this._reindeerPivot = null;
     this._reindeerBaseY = 0;
     this._sleighBoost = 0;
+    this._ferrisPivot = null;
+    this._ferrisGondolas = [];
+    this._ferrisAngle = 0;
+    this._ferrisBoost = 0;
 
     this._bells = [];
     this._particles = [];
@@ -124,6 +128,7 @@ export class AdventTileManager {
       const animator = new TileFoldAnimator(group, dayMeta, this.onFoldEvent);
       const lanternObject = dayMeta.implemented ? findNamedObject(group, 'Lantern') : null;
       const emitterNode =
+        findNamedObject(group, 'Ferris_Top') ||
         findNamedObject(group, 'Sleigh_Top') ||
         findNamedObject(group, 'Nutcracker_Top') ||
         findNamedObject(group, 'Carousel_Top') ||
@@ -156,6 +161,18 @@ export class AdventTileManager {
         this._sleighBaseY = this._sleighPivot ? this._sleighPivot.position.y : 0;
         this._reindeerPivot = findNamedObject(group, 'Reindeer_Pivot');
         this._reindeerBaseY = this._reindeerPivot ? this._reindeerPivot.position.y : 0;
+      } else if (dayMeta.day === 10) {
+        this._ferrisPivot = findNamedObject(group, 'Ferris_Pivot');
+        this._ferrisGondolas = [];
+        group.traverse((obj) => {
+          if (obj.name && obj.name.startsWith('Ferris_Gondola_')) {
+            const idx = Number(obj.name.split('_').pop()) || 0;
+            this._ferrisGondolas.push({
+              node: obj,
+              phase: idx * (Math.PI / 3.0),
+            });
+          }
+        });
       }
 
       const hitMesh = new THREE.Mesh(hitGeo, hitMat);
@@ -264,6 +281,8 @@ export class AdventTileManager {
       origin.set(entry.meta.worldX, 0.86, entry.meta.worldZ);
     } else if (entry.day === 9) {
       origin.set(entry.meta.worldX, 0.68, entry.meta.worldZ);
+    } else if (entry.day === 10) {
+      origin.set(entry.meta.worldX, 1.32, entry.meta.worldZ);
     } else if (entry.emitterNode) {
       entry.emitterNode.getWorldPosition(origin);
     }
@@ -273,7 +292,8 @@ export class AdventTileManager {
     const isCarousel = entry.day === 7;
     const isNutcracker = entry.day === 8;
     const isSleigh = entry.day === 9;
-    const count = isSmoke ? 8 : isFrost || isCarousel || isNutcracker || isSleigh ? 12 : 9;
+    const isFerris = entry.day === 10;
+    const count = isSmoke ? 8 : isFrost || isCarousel || isNutcracker || isSleigh || isFerris ? 12 : 9;
 
     for (let i = 0; i < count; i++) {
       const color = isSmoke
@@ -298,9 +318,15 @@ export class AdventTileManager {
                 : i % 3 === 1
                   ? 0xb8332a
                   : 0x457be8
-              : i % 2 === 0
-                ? 0xffd27a
-                : 0xb8332a;
+              : isFerris
+                ? i % 3 === 0
+                  ? 0x9fdcff
+                  : i % 3 === 1
+                    ? 0xffd27a
+                    : 0xb8332a
+                : i % 2 === 0
+                  ? 0xffd27a
+                  : 0xb8332a;
       const mat = new THREE.MeshBasicMaterial({
         color,
         transparent: true,
@@ -364,6 +390,8 @@ export class AdventTileManager {
       this._nutcrackerBoost = 1.6;
     } else if (day === 9) {
       this._sleighBoost = 1.8;
+    } else if (day === 10) {
+      this._ferrisBoost = 2.4;
     }
     this._glowPulseTimers.set(day, 0.75);
     this._spawnPokeParticles(entry);
@@ -569,6 +597,19 @@ export class AdventTileManager {
       this._sleighPivot.rotation.z = sleighPhase * (0.042 + this._sleighBoost * 0.02);
       if (this._sleighBoost > 0) {
         this._sleighBoost = Math.max(0, this._sleighBoost - safeDt * 1.5);
+      }
+    }
+
+    // 2f. Day 10 rotating snowflake Ferris wheel & upright counter-rotating gondolas
+    if (this._ferrisPivot && this.openedDays.has(10)) {
+      this._ferrisAngle += safeDt * (0.68 + this._ferrisBoost);
+      this._ferrisPivot.rotation.z = this._ferrisAngle;
+      for (let i = 0; i < this._ferrisGondolas.length; i++) {
+        const g = this._ferrisGondolas[i];
+        g.node.rotation.z = -this._ferrisAngle + Math.sin(this._beaconClock * 2.6 + g.phase) * 0.055;
+      }
+      if (this._ferrisBoost > 0) {
+        this._ferrisBoost = Math.max(0, this._ferrisBoost - safeDt * 1.6);
       }
     }
 

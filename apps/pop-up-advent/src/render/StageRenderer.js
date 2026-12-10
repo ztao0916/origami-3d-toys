@@ -75,7 +75,7 @@ export class StageRenderer {
 
     this.stageGroup = null;
     this.bookGroup = null;
-    this._fairyBulbGroups = [[], [], [], [], [], [], [], [], []]; // mapped to Day 1..9
+    this._fairyBulbGroups = [[], [], [], [], [], [], [], [], [], []]; // mapped to Day 1..10
     this._snowMesh = null;
     this._snowData = null;
     this._snowDummy = new THREE.Object3D();
@@ -329,8 +329,8 @@ export class StageRenderer {
     this.bookGroup.add(wire);
     this._stageDisposables.push(bulbGeo, wireGeo, wireMat);
 
-    // 9 per-day bulb materials so opening Day 1..9 illuminates corresponding edge lights
-    for (let d = 0; d < 9; d++) {
+    // 10 per-day bulb materials so opening Day 1..10 illuminates corresponding edge lights
+    for (let d = 0; d < 10; d++) {
       const mat = new THREE.MeshStandardMaterial({
         color: 0xf4dca8,
         emissive: new THREE.Color(0xffb845),
@@ -342,9 +342,9 @@ export class StageRenderer {
       this._fairyBulbGroups[d] = { mat, bulbs: [] };
     }
 
-    const count = 27;
+    const count = 30;
     for (let i = 0; i < count; i++) {
-      const dayIdx = Math.min(8, Math.floor(i / 3));
+      const dayIdx = Math.min(9, Math.floor(i / 3));
       const t = i / (count - 1);
       const x = -5.1 + t * 10.2;
       const z = -BOOK_DEPTH * 0.5 + 0.14 + Math.sin(t * Math.PI * 4) * 0.05;
@@ -356,7 +356,7 @@ export class StageRenderer {
   }
 
   setLitDays(openedSet) {
-    for (let d = 1; d <= 9; d++) {
+    for (let d = 1; d <= 10; d++) {
       const group = this._fairyBulbGroups[d - 1];
       if (!group || !group.mat) continue;
       const isLit = Boolean(openedSet && openedSet.has(d));
@@ -694,7 +694,7 @@ export class StageRenderer {
       this.stageGroup = null;
     }
     this.bookGroup = null;
-    this._fairyBulbGroups = [[], [], [], [], [], [], [], [], []];
+    this._fairyBulbGroups = [[], [], [], [], [], [], [], [], [], []];
     this._snowMesh = null;
     this._snowData = null;
 

@@ -114,7 +114,7 @@ export async function loadDayModelTemplates(cardstockTextures = {}) {
   const templates = new Map();
   const glowMaterials = new Map();
 
-  const days = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const days = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   await Promise.all(
     days.map(async (day) => {
       const gltf = await loader.loadAsync(`./assets/models/advent_day${day}.glb`);
