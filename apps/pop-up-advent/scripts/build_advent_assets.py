@@ -1197,6 +1197,139 @@ def build_day10_ferris_wheel():
     return col, root
 
 
+def _add_origami_gear(name, col, parent, loc, radius, teeth, thickness, mat_gear, pal):
+    gear = create_empty(name, col, parent=parent, loc=loc)
+    hub_pts = [(math.cos(i * math.pi * 2.0 / teeth) * radius, math.sin(i * math.pi * 2.0 / teeth) * radius) for i in range(teeth)]
+    core = create_extruded_card(f"{name}_Core", hub_pts, thickness, mat_gear, pal["edge"], bevel_width=0.003)
+    stand_upright(core)
+    link_obj(core, col, gear)
+    for t_i in range(teeth):
+        a = t_i * (math.pi * 2.0 / teeth)
+        tx = math.cos(a) * (radius + 0.025)
+        tz = math.sin(a) * (radius + 0.025)
+        link_obj(
+            make_beveled_box(f"{name}_Tooth_{t_i}", 0.042, thickness + 0.006, 0.048, mat_gear, pal["edge"], origin_bottom=False, bevel_width=0.002),
+            col,
+            gear,
+            loc=(tx, 0.0, tz),
+            rot=(0.0, math.pi * 0.5 - a, 0.0),
+        )
+    link_obj(make_beveled_box(f"{name}_Axle", 0.048, thickness + 0.024, 0.048, pal["red"], pal["gold_foil"], origin_bottom=False, bevel_width=0.003), col, gear)
+    return gear
+
+
+def build_day11_toy_workshop():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day11_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day11", col)
+
+    # 1. Open-Front Workshop Timber Frame, Glowing Windows & Meshed Gears (keeps Day 6 visible behind!)
+    shop_h = create_empty("Hinge_Fold_Workshop", col, parent=root, loc=(0.0, 0.34, 0.025))
+    build_snow_mound_plate("D11_SnowFloor", col, shop_h, (0.0, -0.34, 0.0), 0.78, 0.74, 0.036, pal)
+
+    # Low back benchboard + open timber posts + striped crimson/mint overhead beam
+    link_obj(make_beveled_box("D11_BackPlinth", 1.24, 0.14, 0.36, pal["wood"], pal["edge"], bevel_width=0.005), col, shop_h, loc=(0.0, 0.06, 0.02))
+    for px, pname in [(-0.56, "L"), (0.56, "R")]:
+        link_obj(make_beveled_box(f"D11_Post_{pname}", 0.08, 0.10, 0.72, pal["wood_warm"], pal["edge"], bevel_width=0.004), col, shop_h, loc=(px, 0.04, 0.02))
+    link_obj(make_beveled_box("D11_TopBeam", 1.28, 0.16, 0.11, pal["red"], pal["gold_foil"], bevel_width=0.005), col, shop_h, loc=(0.0, 0.04, 0.68))
+    link_obj(make_beveled_box("D11_BeamSnow", 1.32, 0.20, 0.042, pal["snow"], pal["edge"], bevel_width=0.005), col, shop_h, loc=(0.0, 0.04, 0.79))
+    link_obj(make_beveled_box("D11_ShopSign", 0.42, 0.04, 0.12, pal["gold_foil"], pal["edge"], bevel_width=0.004), col, shop_h, loc=(0.0, -0.05, 0.73))
+
+    # Glowing workshop windows at lower rear panel
+    for wx, wname in [(-0.34, "L"), (0.34, "R")]:
+        link_obj(make_beveled_box(f"D11_Lantern_Win{wname}", 0.20, 0.036, 0.20, pal["lantern_glow"], pal["snow"], bevel_width=0.003), col, shop_h, loc=(wx, -0.02, 0.14))
+        link_obj(make_beveled_box(f"D11_WinMullV_{wname}", 0.022, 0.044, 0.20, pal["wood_warm"], pal["edge"], bevel_width=0.002), col, shop_h, loc=(wx, -0.025, 0.14))
+
+    # Two interlocking origami gears on open upper-mid backdrop
+    _add_origami_gear("Workshop_Gear_0", col, shop_h, (-0.16, -0.03, 0.50), 0.135, 8, 0.028, pal["gold_foil"], pal)
+    _add_origami_gear("Workshop_Gear_1", col, shop_h, (0.09, -0.03, 0.44), 0.105, 6, 0.028, pal["copper"], pal)
+
+    # 2. Central Toymaker Workbench & Oval Looping Conveyor Track (Workshop_Loop_0..5)
+    bench_h = create_empty("Hinge_Fold_Workbench", col, parent=root, loc=(-0.04, -0.08, 0.025))
+    for lx in (-0.44, 0.44):
+        for ly in (-0.22, 0.22):
+            link_obj(make_beveled_box(f"D11_BenchLeg_{lx:.2f}_{ly:.2f}", 0.068, 0.068, 0.30, pal["wood"], pal["edge"], bevel_width=0.004), col, bench_h, loc=(lx, ly, 0.02))
+    link_obj(make_beveled_box("D11_BenchTop", 1.08, 0.56, 0.055, pal["wood_warm"], pal["edge"], bevel_width=0.006), col, bench_h, loc=(0.0, 0.0, 0.30))
+
+    # Stadium oval conveyor belt surface inlaid on top of workbench
+    belt_pts = []
+    segs = 20
+    for i in range(segs):
+        a = (i / segs) * math.pi * 2.0
+        belt_pts.append((math.cos(a) * 0.44, math.sin(a) * 0.21))
+    belt_pad = create_extruded_card("D11_BeltTrack", belt_pts, 0.022, pal["charcoal"], pal["gold_foil"], bevel_width=0.003)
+    for v in belt_pad.data.vertices:
+        v.co.z += 0.011
+    belt_pad.data.update()
+    link_obj(belt_pad, col, bench_h, loc=(0.0, 0.0, 0.355))
+
+    inner_pts = [(math.cos((i / segs) * math.pi * 2.0) * 0.30, math.sin((i / segs) * math.pi * 2.0) * 0.10) for i in range(segs)]
+    inner_island = create_extruded_card("D11_BeltIsland", inner_pts, 0.028, pal["pine_mid"], pal["gold_foil"], bevel_width=0.003)
+    for v in inner_island.data.vertices:
+        v.co.z += 0.014
+    inner_island.data.update()
+    link_obj(inner_island, col, bench_h, loc=(0.0, 0.0, 0.358))
+
+    # Warm glowing workbench desk lamp at left end
+    link_obj(make_beveled_box("D11_DeskLampBase", 0.08, 0.08, 0.18, pal["copper"], pal["edge"], bevel_width=0.003), col, bench_h, loc=(-0.47, -0.18, 0.355))
+    link_obj(make_beveled_box("D11_Lantern_Desk", 0.095, 0.095, 0.085, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.004), col, bench_h, loc=(-0.47, -0.16, 0.51))
+    link_obj(make_beveled_box("D11_DeskLampShade", 0.13, 0.13, 0.04, pal["red"], pal["edge"], bevel_width=0.004), col, bench_h, loc=(-0.47, -0.16, 0.58))
+
+    # Root container for the 6 looping toys on the workbench belt
+    belt_root = create_empty("Workshop_BeltRoot", col, parent=bench_h, loc=(0.0, 0.0, 0.378))
+    rx, ry = 0.37, 0.155
+    for idx in range(6):
+        a = idx * (math.pi / 3.0)
+        toy = create_empty(f"Workshop_Loop_{idx}", col, parent=belt_root, loc=(math.cos(a) * rx, math.sin(a) * ry, 0.0))
+        if idx == 0:
+            # Red & Gold gift box
+            link_obj(make_beveled_box("D11_Toy0_Box", 0.11, 0.11, 0.10, pal["red"], pal["gold_foil"], bevel_width=0.004), col, toy)
+            link_obj(make_beveled_box("D11_Toy0_Rib", 0.118, 0.028, 0.108, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, toy)
+        elif idx == 1:
+            # Mini origami pine toy
+            link_obj(make_beveled_box("D11_Toy1_Tier1", 0.12, 0.12, 0.06, pal["pine_dark"], pal["edge"], bevel_width=0.003), col, toy)
+            link_obj(make_beveled_box("D11_Toy1_Tier2", 0.08, 0.08, 0.06, pal["pine_light"], pal["edge"], bevel_width=0.003), col, toy, loc=(0.0, 0.0, 0.055))
+            link_obj(make_beveled_box("D11_Toy1_Star", 0.04, 0.04, 0.04, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, toy, loc=(0.0, 0.0, 0.11))
+        elif idx == 2:
+            # Miniature wooden rocking horse
+            link_obj(make_beveled_box("D11_Toy2_Rocker", 0.045, 0.14, 0.022, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, toy)
+            link_obj(make_beveled_box("D11_Toy2_Body", 0.052, 0.10, 0.065, pal["ginger_gold"], pal["edge"], bevel_width=0.003), col, toy, loc=(0.0, 0.0, 0.022))
+            link_obj(make_beveled_box("D11_Toy2_Head", 0.045, 0.055, 0.055, pal["red"], pal["edge"], bevel_width=0.002), col, toy, loc=(0.0, 0.038, 0.082))
+        elif idx == 3:
+            # Mint candy parcel
+            link_obj(make_beveled_box("D11_Toy3_Box", 0.105, 0.105, 0.095, pal["mint_candy"], pal["edge"], bevel_width=0.004), col, toy)
+            link_obj(make_beveled_box("D11_Toy3_Rib", 0.028, 0.115, 0.102, pal["red"], pal["edge"], bevel_width=0.002), col, toy)
+        elif idx == 4:
+            # Mini royal-blue toy train engine
+            link_obj(make_beveled_box("D11_Toy4_Body", 0.075, 0.13, 0.07, pal["royal_blue"], pal["gold_foil"], bevel_width=0.003), col, toy, loc=(0.0, 0.0, 0.015))
+            link_obj(make_beveled_box("D11_Toy4_Cab", 0.08, 0.06, 0.055, pal["red"], pal["edge"], bevel_width=0.003), col, toy, loc=(0.0, -0.032, 0.08))
+            link_obj(make_beveled_box("D11_Toy4_Stack", 0.035, 0.035, 0.05, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, toy, loc=(0.0, 0.038, 0.08))
+        else:
+            # Ivory snow-wrapped toy box
+            link_obj(make_beveled_box("D11_Toy5_Box", 0.105, 0.105, 0.095, pal["snow"], pal["edge"], bevel_width=0.004), col, toy)
+            link_obj(make_beveled_box("D11_Toy5_Rib", 0.112, 0.028, 0.102, pal["red"], pal["edge"], bevel_width=0.002), col, toy)
+
+    # 3. Christmas Elf Toymaker with Hammering Arm at front-right corner
+    elf_h = create_empty("Hinge_Fold_Elf", col, parent=root, loc=(0.56, -0.30, 0.025), rot=(0.0, 0.0, 0.65))
+    link_obj(make_beveled_box("D11_ElfBoots", 0.13, 0.10, 0.06, pal["charcoal"], pal["edge"], bevel_width=0.003), col, elf_h)
+    link_obj(make_beveled_box("D11_ElfCoat", 0.16, 0.12, 0.17, pal["pine_mid"], pal["edge"], bevel_width=0.005), col, elf_h, loc=(0.0, 0.0, 0.06))
+    link_obj(make_beveled_box("D11_ElfBelt", 0.17, 0.13, 0.032, pal["gold_foil"], pal["edge"], bevel_width=0.003), col, elf_h, loc=(0.0, 0.0, 0.12))
+    link_obj(make_beveled_box("D11_ElfCollar", 0.15, 0.13, 0.03, pal["red"], pal["edge"], bevel_width=0.003), col, elf_h, loc=(0.0, 0.0, 0.225))
+    link_obj(make_beveled_box("D11_ElfHead", 0.13, 0.12, 0.12, pal["edge"], pal["snow"], bevel_width=0.006), col, elf_h, loc=(0.0, 0.0, 0.25))
+    link_obj(make_beveled_box("D11_ElfHatRim", 0.15, 0.14, 0.032, pal["snow"], pal["edge"], bevel_width=0.003), col, elf_h, loc=(0.0, 0.0, 0.365))
+    link_obj(make_beveled_box("D11_ElfHat", 0.11, 0.11, 0.14, pal["red"], pal["edge"], bevel_width=0.005), col, elf_h, loc=(0.0, 0.01, 0.395), rot=(math.radians(-12), 0.0, 0.0))
+
+    elf_arm = create_empty("Workshop_ElfArm", col, parent=elf_h, loc=(-0.10, 0.0, 0.21))
+    link_obj(make_beveled_box("D11_ElfSleeve", 0.055, 0.13, 0.055, pal["pine_mid"], pal["edge"], origin_bottom=False, bevel_width=0.003), col, elf_arm, loc=(0.0, -0.055, -0.01))
+    link_obj(make_beveled_box("D11_MalletHandle", 0.022, 0.12, 0.022, pal["wood_warm"], pal["edge"], origin_bottom=False, bevel_width=0.002), col, elf_arm, loc=(0.0, -0.12, 0.03))
+    link_obj(make_beveled_box("D11_MalletHead", 0.075, 0.042, 0.042, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.003), col, elf_arm, loc=(0.0, -0.17, 0.04))
+
+    create_empty("Workshop_Top", col, parent=shop_h, loc=(0.0, -0.24, 0.86))
+
+    return col, root
+
+
 def export_model(col, root, filename):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in col.objects:
@@ -1227,6 +1360,7 @@ def main():
         ("8", build_day8_nutcracker_drum, "advent_day8.glb"),
         ("9", build_day9_reindeer_sleigh, "advent_day9.glb"),
         ("10", build_day10_ferris_wheel, "advent_day10.glb"),
+        ("11", build_day11_toy_workshop, "advent_day11.glb"),
     ]
     for day_id, builder, fname in builders:
         if only_day and day_id != only_day:

@@ -3,9 +3,9 @@ export const TILE_SIZE = 2.0;
 export const HALF_SPAN = (GRID_SIZE * TILE_SIZE) * 0.5; // 5.0
 export const STORAGE_KEY = 'pop_up_advent_state_v2';
 
-export const IMPLEMENTED_DAYS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-export const DEFAULT_INTRO_DAYS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-export const FEATURED_TODAY_DAY = 10;
+export const IMPLEMENTED_DAYS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+export const DEFAULT_INTRO_DAYS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+export const FEATURED_TODAY_DAY = 11;
 
 export const BELL_SPAWNS = [
   { id: 1, x: -2.95, z: -2.95, label: 'Pine Meadow Bell' },
@@ -60,6 +60,10 @@ export const ADVENT_DAYS = Array.from({ length: 25 }, (_, index) => {
     10: {
       title: 'Snowflake Ferris Wheel',
       note: 'Happy Dec 10! A glittering paper-snowflake Ferris wheel turning six glowing Christmas gondolas—tap to spin faster with frosty starlight!',
+    },
+    11: {
+      title: 'Santa’s Toy Workshop',
+      note: 'Happy Dec 11! An open timber workshop with meshed golden gears, a hammering elf, and toys looping across the workbench belt—tap for workshop sparkles!',
     },
   };
 

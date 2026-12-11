@@ -18,7 +18,7 @@ import {
   buildCollectibleBell,
 } from './AdventModels.js';
 
-const LANTERN_POOL_SIZE = 10;
+const LANTERN_POOL_SIZE = 11;
 const LANTERN_COLOR = 0xffb347;
 const LANTERN_INTENSITY = 0.92;
 const LANTERN_DISTANCE = 4.4;
@@ -83,6 +83,12 @@ export class AdventTileManager {
     this._ferrisGondolas = [];
     this._ferrisAngle = 0;
     this._ferrisBoost = 0;
+    this._workshopToys = [];
+    this._workshopGear0 = null;
+    this._workshopGear1 = null;
+    this._workshopElfArm = null;
+    this._workshopLoopAngle = 0;
+    this._workshopBoost = 0;
 
     this._bells = [];
     this._particles = [];
@@ -128,6 +134,7 @@ export class AdventTileManager {
       const animator = new TileFoldAnimator(group, dayMeta, this.onFoldEvent);
       const lanternObject = dayMeta.implemented ? findNamedObject(group, 'Lantern') : null;
       const emitterNode =
+        findNamedObject(group, 'Workshop_Top') ||
         findNamedObject(group, 'Ferris_Top') ||
         findNamedObject(group, 'Sleigh_Top') ||
         findNamedObject(group, 'Nutcracker_Top') ||
@@ -168,6 +175,20 @@ export class AdventTileManager {
           if (obj.name && obj.name.startsWith('Ferris_Gondola_')) {
             const idx = Number(obj.name.split('_').pop()) || 0;
             this._ferrisGondolas.push({
+              node: obj,
+              phase: idx * (Math.PI / 3.0),
+            });
+          }
+        });
+      } else if (dayMeta.day === 11) {
+        this._workshopGear0 = findNamedObject(group, 'Workshop_Gear_0');
+        this._workshopGear1 = findNamedObject(group, 'Workshop_Gear_1');
+        this._workshopElfArm = findNamedObject(group, 'Workshop_ElfArm');
+        this._workshopToys = [];
+        group.traverse((obj) => {
+          if (obj.name && obj.name.startsWith('Workshop_Loop_')) {
+            const idx = Number(obj.name.split('_').pop()) || 0;
+            this._workshopToys.push({
               node: obj,
               phase: idx * (Math.PI / 3.0),
             });
@@ -283,6 +304,8 @@ export class AdventTileManager {
       origin.set(entry.meta.worldX, 0.68, entry.meta.worldZ);
     } else if (entry.day === 10) {
       origin.set(entry.meta.worldX, 1.32, entry.meta.worldZ);
+    } else if (entry.day === 11) {
+      origin.set(entry.meta.worldX, 0.88, entry.meta.worldZ);
     } else if (entry.emitterNode) {
       entry.emitterNode.getWorldPosition(origin);
     }
@@ -293,7 +316,12 @@ export class AdventTileManager {
     const isNutcracker = entry.day === 8;
     const isSleigh = entry.day === 9;
     const isFerris = entry.day === 10;
-    const count = isSmoke ? 8 : isFrost || isCarousel || isNutcracker || isSleigh || isFerris ? 12 : 9;
+    const isWorkshop = entry.day === 11;
+    const count = isSmoke
+      ? 8
+      : isFrost || isCarousel || isNutcracker || isSleigh || isFerris || isWorkshop
+        ? 12
+        : 9;
 
     for (let i = 0; i < count; i++) {
       const color = isSmoke
@@ -306,7 +334,7 @@ export class AdventTileManager {
             : i % 3 === 1
               ? 0xf2fbff
               : 0xffd27a
-          : isCarousel || isSleigh
+          : isCarousel || isSleigh || isWorkshop
             ? i % 3 === 0
               ? 0xffd27a
               : i % 3 === 1
@@ -392,6 +420,8 @@ export class AdventTileManager {
       this._sleighBoost = 1.8;
     } else if (day === 10) {
       this._ferrisBoost = 2.4;
+    } else if (day === 11) {
+      this._workshopBoost = 2.0;
     }
     this._glowPulseTimers.set(day, 0.75);
     this._spawnPokeParticles(entry);
@@ -610,6 +640,31 @@ export class AdventTileManager {
       }
       if (this._ferrisBoost > 0) {
         this._ferrisBoost = Math.max(0, this._ferrisBoost - safeDt * 1.6);
+      }
+    }
+
+    // 2g. Day 11 Santa's Toy Workshop looping workbench belt, meshed gears & hammering elf
+    if (this.openedDays.has(11) && this._workshopToys.length > 0) {
+      const beltSpeed = 0.85 + this._workshopBoost * 2.2;
+      this._workshopLoopAngle += safeDt * beltSpeed;
+      for (let i = 0; i < this._workshopToys.length; i++) {
+        const t = this._workshopToys[i];
+        const a = this._workshopLoopAngle + t.phase;
+        t.node.position.x = Math.cos(a) * 0.37;
+        t.node.position.z = -Math.sin(a) * 0.155;
+        const dx = -0.37 * Math.sin(a);
+        const dz = -0.155 * Math.cos(a);
+        t.node.rotation.y = Math.atan2(dx, dz);
+      }
+      const gearSpeed = 1.25 + this._workshopBoost * 2.8;
+      if (this._workshopGear0) this._workshopGear0.rotation.z += safeDt * gearSpeed;
+      if (this._workshopGear1) this._workshopGear1.rotation.z -= safeDt * gearSpeed * (8 / 6);
+      if (this._workshopElfArm) {
+        this._workshopElfArm.rotation.x =
+          Math.sin(this._beaconClock * (6.0 + this._workshopBoost * 4.5)) * 0.32;
+      }
+      if (this._workshopBoost > 0) {
+        this._workshopBoost = Math.max(0, this._workshopBoost - safeDt * 1.5);
       }
     }
 

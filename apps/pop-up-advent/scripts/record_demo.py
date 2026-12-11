@@ -67,7 +67,7 @@ def synthesize_fallback_wav(wav_path, duration_s, events):
         for idx, hz in enumerate([1046.5, 1318.5, 1567.98]):
             add_chime(t0 + idx * 0.075, hz, dur=0.45, gain=0.20)
 
-    scale = {1: 659.25, 2: 783.99, 3: 880.0, 4: 1046.5, 5: 523.25, 6: 587.33, 7: 659.25, 8: 783.99, 9: 659.25, 10: 783.99}
+    scale = {1: 659.25, 2: 783.99, 3: 880.0, 4: 1046.5, 5: 523.25, 6: 587.33, 7: 659.25, 8: 783.99, 9: 659.25, 10: 783.99, 11: 880.0}
     for kind, t_ev, arg in events:
         if kind == "fold":
             add_fold(t_ev)
@@ -96,8 +96,8 @@ def main():
         shutil.rmtree(TMP_DIR)
     os.makedirs(TMP_DIR, exist_ok=True)
 
-    mp4_path = os.path.join(OUT_DIR, "pop-up-advent-day10.mp4")
-    cover_path = os.path.join(OUT_DIR, "pop-up-advent-day10-cover.png")
+    mp4_path = os.path.join(OUT_DIR, "pop-up-advent-day11.mp4")
+    cover_path = os.path.join(OUT_DIR, "pop-up-advent-day11-cover.png")
     raw_audio_webm = os.path.join(TMP_DIR, "raw_audio.webm")
     fallback_wav = os.path.join(TMP_DIR, "fallback_audio.wav")
 
@@ -145,7 +145,7 @@ def main():
             }"""
         )
 
-        # Scheduled timestamps of Day 1-9 intro fold+chimes (0.25s..2.01s)
+        # Scheduled timestamps of Day 1-10 intro fold+chimes (0.25s..2.23s)
         audio_events.extend([
             ("fold", 0.25, 1),
             ("fold", 0.47, 2),
@@ -156,26 +156,27 @@ def main():
             ("fold", 1.57, 7),
             ("fold", 1.79, 8),
             ("fold", 2.01, 9),
+            ("fold", 2.23, 10),
         ])
 
-        # 0-2.9s: Overview establishing shot (Day 1-9 stand up, edge lights glow, snow falls, Day 10 pulses)
-        time.sleep(2.9)
+        # 0-3.0s: Overview establishing shot (Day 1-10 stand up, edge lights glow, snow falls, Day 11 pulses)
+        time.sleep(3.0)
 
-        # 2.9-6.6s: Switch to View: Follow close-up & walk to Bell #3 (2.95, -2.95) next to Day 10
+        # 3.0-6.8s: Switch to View: Follow close-up & walk to Bell #1 (-2.95, -2.95) near Day 6 & Day 11
         page.click('[data-action="view"]')
         time.sleep(1.3)
-        page.evaluate("() => window.__POPUP_ADVENT__.traveler.setClickTarget({ x: 2.95, z: -2.95 })")
-        time.sleep(2.15)
-        audio_events.append(("bell", time.monotonic() - t_action_start - 0.15, 3))
+        page.evaluate("() => window.__POPUP_ADVENT__.traveler.setClickTarget({ x: -2.95, z: -2.95 })")
+        time.sleep(2.25)
+        audio_events.append(("bell", time.monotonic() - t_action_start - 0.15, 1))
         time.sleep(0.25)
 
-        # 6.6-8.5s: Click Day 10 (4.0, -2.0) to pop open Snowflake Ferris Wheel + Note Card
-        d10_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(4.0, -2.0, 0.14)")
-        page.mouse.click(d10_pt["x"], d10_pt["y"])
-        audio_events.append(("fold", time.monotonic() - t_action_start, 10))
+        # 6.8-8.7s: Click Day 11 (-4.0, 0.0) to pop open Santa's Toy Workshop + Note Card
+        d11_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(-4.0, 0.0, 0.14)")
+        page.mouse.click(d11_pt["x"], d11_pt["y"])
+        audio_events.append(("fold", time.monotonic() - t_action_start, 11))
         time.sleep(1.9)
 
-        # 8.5-10.7s: Slight zoom out & smooth drag orbit to showcase Ferris Wheel beside Day 9 & Day 5
+        # 8.7-10.9s: Slight zoom out & smooth drag orbit to showcase workbench loop, gears & Day 6 behind
         page.mouse.move(640, 360)
         page.mouse.wheel(0, 175)
         time.sleep(0.25)
@@ -183,18 +184,18 @@ def main():
         page.mouse.down()
         for step in range(1, 26):
             frac = step / 25.0
-            page.mouse.move(640 + 85 * frac, 360 + 20 * frac)
+            page.mouse.move(640 - 80 * frac, 360 + 20 * frac)
             time.sleep(0.045)
         page.mouse.up()
         time.sleep(0.55)
 
-        # 10.7-12.9s: Poke Day 10 Ferris Wheel for faster spin & frosty starlight, then capture cover
-        poke_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(4.0, -2.0, 0.20)")
+        # 10.9-13.0s: Poke Day 11 Toy Workshop for loop boost & sparkles, then capture cover
+        poke_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(-4.0, 0.0, 0.20)")
         page.mouse.click(poke_pt["x"], poke_pt["y"])
-        audio_events.append(("poke", time.monotonic() - t_action_start, 10))
+        audio_events.append(("poke", time.monotonic() - t_action_start, 11))
         time.sleep(0.32)
 
-        # Capture 1280x720 highlight cover screenshot with Day 10 Ferris Wheel, sparkles & Note Card
+        # Capture 1280x720 highlight cover screenshot with Day 11 Toy Workshop, sparkles & Note Card
         page.screenshot(path=cover_path)
         time.sleep(1.5)
 
