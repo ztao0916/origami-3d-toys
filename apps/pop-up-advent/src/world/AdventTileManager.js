@@ -18,7 +18,7 @@ import {
   buildCollectibleBell,
 } from './AdventModels.js';
 
-const LANTERN_POOL_SIZE = 11;
+const LANTERN_POOL_SIZE = 12;
 const LANTERN_COLOR = 0xffb347;
 const LANTERN_INTENSITY = 0.92;
 const LANTERN_DISTANCE = 4.4;
@@ -89,6 +89,11 @@ export class AdventTileManager {
     this._workshopElfArm = null;
     this._workshopLoopAngle = 0;
     this._workshopBoost = 0;
+    this._windupDeer = null;
+    this._windupBaseY = 0;
+    this._windupKey = null;
+    this._windupPhase = 0;
+    this._windupBoost = 0;
 
     this._bells = [];
     this._particles = [];
@@ -134,6 +139,7 @@ export class AdventTileManager {
       const animator = new TileFoldAnimator(group, dayMeta, this.onFoldEvent);
       const lanternObject = dayMeta.implemented ? findNamedObject(group, 'Lantern') : null;
       const emitterNode =
+        findNamedObject(group, 'Bench_Top') ||
         findNamedObject(group, 'Workshop_Top') ||
         findNamedObject(group, 'Ferris_Top') ||
         findNamedObject(group, 'Sleigh_Top') ||
@@ -194,6 +200,10 @@ export class AdventTileManager {
             });
           }
         });
+      } else if (dayMeta.day === 12) {
+        this._windupDeer = findNamedObject(group, 'Windup_ReindeerPivot');
+        this._windupBaseY = this._windupDeer ? this._windupDeer.position.y : 0;
+        this._windupKey = findNamedObject(group, 'Windup_Key');
       }
 
       const hitMesh = new THREE.Mesh(hitGeo, hitMat);
@@ -306,6 +316,8 @@ export class AdventTileManager {
       origin.set(entry.meta.worldX, 1.32, entry.meta.worldZ);
     } else if (entry.day === 11) {
       origin.set(entry.meta.worldX, 0.88, entry.meta.worldZ);
+    } else if (entry.day === 12) {
+      origin.set(entry.meta.worldX, 0.86, entry.meta.worldZ);
     } else if (entry.emitterNode) {
       entry.emitterNode.getWorldPosition(origin);
     }
@@ -316,7 +328,7 @@ export class AdventTileManager {
     const isNutcracker = entry.day === 8;
     const isSleigh = entry.day === 9;
     const isFerris = entry.day === 10;
-    const isWorkshop = entry.day === 11;
+    const isWorkshop = entry.day === 11 || entry.day === 12;
     const count = isSmoke
       ? 8
       : isFrost || isCarousel || isNutcracker || isSleigh || isFerris || isWorkshop
@@ -422,6 +434,8 @@ export class AdventTileManager {
       this._ferrisBoost = 2.4;
     } else if (day === 11) {
       this._workshopBoost = 2.0;
+    } else if (day === 12) {
+      this._windupBoost = 2.2;
     }
     this._glowPulseTimers.set(day, 0.75);
     this._spawnPokeParticles(entry);
@@ -665,6 +679,27 @@ export class AdventTileManager {
       }
       if (this._workshopBoost > 0) {
         this._workshopBoost = Math.max(0, this._workshopBoost - safeDt * 1.5);
+      }
+    }
+
+    // 2h. Day 12 wind-up toy reindeer running back and forth across the workbench
+    if (this._windupDeer && this.openedDays.has(12)) {
+      const runRate = 1.35 + this._windupBoost * 1.9;
+      this._windupPhase += safeDt * runRate;
+      const u = Math.sin(this._windupPhase);
+      const vel = Math.cos(this._windupPhase);
+      this._windupDeer.position.x = u * 0.44;
+      const dir = Math.tanh(vel * 8.0);
+      this._windupDeer.rotation.y = (1 - dir) * 0.5 * Math.PI;
+      const trot = Math.sin(this._windupPhase * 6.0);
+      this._windupDeer.position.y =
+        this._windupBaseY + Math.abs(trot) * (0.024 + this._windupBoost * 0.014);
+      this._windupDeer.rotation.z = trot * 0.06;
+      if (this._windupKey) {
+        this._windupKey.rotation.y += safeDt * (6.5 + this._windupBoost * 10.0);
+      }
+      if (this._windupBoost > 0) {
+        this._windupBoost = Math.max(0, this._windupBoost - safeDt * 1.5);
       }
     }
 

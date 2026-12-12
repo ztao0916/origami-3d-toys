@@ -1330,6 +1330,98 @@ def build_day11_toy_workshop():
     return col, root
 
 
+def build_day12_windup_reindeer():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day12_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day12", col)
+
+    # 1. Toy-Tester Long Workbench & Runway Track (low open profile keeps Day 7 Carousel visible)
+    bench_h = create_empty("Hinge_Fold_WindupBench", col, parent=root, loc=(0.0, 0.0, 0.025))
+    build_snow_mound_plate("D12_SnowBase", col, bench_h, (0.0, 0.0, 0.0), 0.78, 0.72, 0.036, pal)
+
+    # Four sturdy trestle legs & lower stretcher beam
+    for lx in (-0.54, 0.54):
+        for ly in (-0.21, 0.21):
+            link_obj(make_beveled_box(f"D12_Leg_{lx:.2f}_{ly:.2f}", 0.072, 0.072, 0.26, pal["wood"], pal["edge"], bevel_width=0.004), col, bench_h, loc=(lx, ly, 0.02))
+    link_obj(make_beveled_box("D12_Stretcher", 1.08, 0.06, 0.05, pal["wood"], pal["edge"], bevel_width=0.003), col, bench_h, loc=(0.0, 0.0, 0.09))
+
+    # Wide caramel-oak workbench tabletop
+    link_obj(make_beveled_box("D12_BenchTop", 1.38, 0.60, 0.055, pal["wood_warm"], pal["edge"], bevel_width=0.006), col, bench_h, loc=(0.0, 0.0, 0.28))
+
+    # Recessed runway track + golden guide rails + checkered sprint markers
+    link_obj(make_beveled_box("D12_RunwayBase", 1.18, 0.24, 0.016, pal["charcoal"], pal["gold_foil"], bevel_width=0.003), col, bench_h, loc=(0.0, -0.02, 0.334))
+    for ry, rname in [(-0.145, "F"), (0.105, "B")]:
+        link_obj(make_beveled_box(f"D12_Rail_{rname}", 1.18, 0.026, 0.028, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, bench_h, loc=(0.0, ry, 0.334))
+    for idx in range(9):
+        cx = -0.48 + idx * 0.12
+        mat_c = pal["red"] if idx % 2 == 0 else pal["snow"]
+        link_obj(make_beveled_box(f"D12_Check_{idx}", 0.09, 0.16, 0.012, mat_c, pal["edge"], bevel_width=0.002), col, bench_h, loc=(cx, -0.02, 0.344))
+
+    # End bumper pads & checkered finish-line flags at left and right ends of workbench
+    for ex, ename in [(-0.61, "L"), (0.61, "R")]:
+        link_obj(make_beveled_box(f"D12_Bumper_{ename}", 0.055, 0.22, 0.075, pal["red"], pal["gold_foil"], bevel_width=0.004), col, bench_h, loc=(ex, -0.02, 0.335))
+        link_obj(make_beveled_box(f"D12_FlagPost_{ename}", 0.026, 0.026, 0.24, pal["pine_dark"], pal["edge"], bevel_width=0.002), col, bench_h, loc=(ex, 0.11, 0.335))
+        link_obj(make_beveled_box(f"D12_Flag_{ename}", 0.09, 0.022, 0.068, pal["mint_candy"] if ename == "L" else pal["gold_foil"], pal["edge"], bevel_width=0.002), col, bench_h, loc=(ex + (0.045 if ename == "L" else -0.045), 0.11, 0.495))
+
+    # Rear-left warm desk lamp + rear-right gift box & spare wind-up key
+    link_obj(make_beveled_box("D12_LampBase", 0.08, 0.08, 0.18, pal["copper"], pal["edge"], bevel_width=0.003), col, bench_h, loc=(-0.50, 0.21, 0.335))
+    link_obj(make_beveled_box("D12_Lantern_Desk", 0.095, 0.095, 0.085, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.004), col, bench_h, loc=(-0.50, 0.19, 0.49))
+    link_obj(make_beveled_box("D12_LampShade", 0.13, 0.13, 0.04, pal["red"], pal["edge"], bevel_width=0.004), col, bench_h, loc=(-0.50, 0.19, 0.56))
+
+    link_obj(make_beveled_box("D12_ToyBox", 0.16, 0.14, 0.11, pal["mint_candy"], pal["edge"], bevel_width=0.004), col, bench_h, loc=(0.48, 0.20, 0.335), rot=(0.0, 0.0, -0.22))
+    link_obj(make_beveled_box("D12_ToyBoxRib", 0.17, 0.032, 0.118, pal["red"], pal["edge"], bevel_width=0.002), col, bench_h, loc=(0.48, 0.20, 0.335), rot=(0.0, 0.0, -0.22))
+
+    # 2. Running Wind-Up Toy Reindeer (Windup_ReindeerPivot + spinning Windup_Key)
+    deer = create_empty("Windup_ReindeerPivot", col, parent=bench_h, loc=(0.0, -0.02, 0.354))
+
+    # Rolling toy sled base + 4 tiny brass wheels
+    link_obj(make_beveled_box("D12_ToyBase", 0.22, 0.12, 0.026, pal["red"], pal["gold_foil"], bevel_width=0.003), col, deer)
+    for wx in (-0.075, 0.075):
+        for wy in (-0.068, 0.068):
+            link_obj(make_beveled_box(f"D12_Wheel_{wx:.2f}_{wy:.2f}", 0.055, 0.024, 0.055, pal["gold_foil"], pal["charcoal"], origin_bottom=False, bevel_width=0.005), col, deer, loc=(wx, wy, 0.018), rot=(0.0, math.radians(45), 0.0))
+
+    # Dynamic galloping legs facing local +X
+    for lx, ly, tilt, lname in [
+        (0.07, -0.035, math.radians(22), "FL"),
+        (0.07, 0.035, math.radians(10), "FR"),
+        (-0.07, -0.035, math.radians(-22), "BL"),
+        (-0.07, 0.035, math.radians(-10), "BR"),
+    ]:
+        link_obj(make_beveled_box(f"D12_Leg_{lname}", 0.032, 0.032, 0.105, pal["ginger_gold"], pal["edge"], origin_bottom=False, bevel_width=0.003), col, deer, loc=(lx, ly, 0.07), rot=(0.0, tilt, 0.0))
+
+    # Caramel toy reindeer body, red saddle, mint scarf, white tail, golden antlers & red nose
+    link_obj(make_beveled_box("D12_Body", 0.21, 0.105, 0.11, pal["ginger_gold"], pal["edge"], bevel_width=0.005), col, deer, loc=(0.0, 0.0, 0.105))
+    link_obj(make_beveled_box("D12_Saddle", 0.11, 0.118, 0.038, pal["red"], pal["gold_foil"], bevel_width=0.003), col, deer, loc=(-0.01, 0.0, 0.195))
+    link_obj(make_beveled_box("D12_Tail", 0.05, 0.045, 0.05, pal["snow"], pal["edge"], bevel_width=0.003), col, deer, loc=(-0.115, 0.0, 0.18), rot=(0.0, math.radians(-26), 0.0))
+    link_obj(make_beveled_box("D12_Scarf", 0.065, 0.12, 0.042, pal["mint_candy"], pal["edge"], bevel_width=0.003), col, deer, loc=(0.085, 0.0, 0.195))
+
+    link_obj(make_beveled_box("D12_Neck", 0.068, 0.08, 0.125, pal["ginger_gold"], pal["edge"], bevel_width=0.004), col, deer, loc=(0.09, 0.0, 0.205), rot=(0.0, math.radians(16), 0.0))
+    link_obj(make_beveled_box("D12_Head", 0.135, 0.088, 0.082, pal["ginger_gold"], pal["edge"], bevel_width=0.004), col, deer, loc=(0.125, 0.0, 0.305))
+    link_obj(make_beveled_box("D12_Nose", 0.044, 0.044, 0.044, pal["red"], pal["gold_foil"], bevel_width=0.005), col, deer, loc=(0.195, 0.0, 0.325))
+    for ey, ename in [(-0.045, "L"), (0.045, "R")]:
+        link_obj(make_beveled_box(f"D12_Antler_{ename}", 0.022, 0.022, 0.125, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, deer, loc=(0.095, ey * 0.85, 0.38), rot=(math.radians(-14 if ey < 0 else 14), math.radians(-14), 0.0))
+        link_obj(make_beveled_box(f"D12_AntlerTip_{ename}", 0.065, 0.02, 0.02, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.002), col, deer, loc=(0.115, ey * 1.1, 0.445), rot=(0.0, math.radians(-22), 0.0))
+
+    # Oversized Golden Butterfly Wind-Up Key spinning atop the reindeer's back!
+    wkey = create_empty("Windup_Key", col, parent=deer, loc=(-0.015, 0.0, 0.23))
+    link_obj(make_beveled_box("D12_KeyStem", 0.028, 0.028, 0.11, pal["gold_foil"], pal["edge"], bevel_width=0.003), col, wkey)
+    link_obj(make_beveled_box("D12_KeyTopBar", 0.032, 0.16, 0.032, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.004), col, wkey, loc=(0.0, 0.0, 0.135))
+    for ky, kname in [(-0.058, "L"), (0.058, "R")]:
+        link_obj(make_beveled_box(f"D12_KeyWing_{kname}", 0.026, 0.072, 0.092, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.005), col, wkey, loc=(0.0, ky, 0.125))
+        link_obj(make_beveled_box(f"D12_KeyWingHole_{kname}", 0.032, 0.028, 0.038, pal["red"], pal["gold_foil"], origin_bottom=False, bevel_width=0.002), col, wkey, loc=(0.0, ky, 0.125))
+
+    # Front-right yard lantern post
+    post_h = create_empty("Hinge_Fold_BenchLamp", col, parent=root, loc=(0.62, -0.44, 0.025))
+    link_obj(make_beveled_box("D12_YardPost", 0.048, 0.048, 0.34, pal["pine_dark"], pal["edge"], bevel_width=0.003), col, post_h)
+    link_obj(make_beveled_box("D12_Lantern_Yard", 0.095, 0.095, 0.10, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.005), col, post_h, loc=(0.0, 0.0, 0.34))
+    link_obj(make_beveled_box("D12_YardCap", 0.12, 0.12, 0.034, pal["snow"], pal["edge"], bevel_width=0.004), col, post_h, loc=(0.0, 0.0, 0.44))
+
+    create_empty("Bench_Top", col, parent=bench_h, loc=(0.0, -0.02, 0.85))
+
+    return col, root
+
+
 def export_model(col, root, filename):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in col.objects:
@@ -1361,6 +1453,7 @@ def main():
         ("9", build_day9_reindeer_sleigh, "advent_day9.glb"),
         ("10", build_day10_ferris_wheel, "advent_day10.glb"),
         ("11", build_day11_toy_workshop, "advent_day11.glb"),
+        ("12", build_day12_windup_reindeer, "advent_day12.glb"),
     ]
     for day_id, builder, fname in builders:
         if only_day and day_id != only_day:
