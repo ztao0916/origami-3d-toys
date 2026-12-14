@@ -3,9 +3,9 @@ export const TILE_SIZE = 2.0;
 export const HALF_SPAN = (GRID_SIZE * TILE_SIZE) * 0.5; // 5.0
 export const STORAGE_KEY = 'pop_up_advent_state_v2';
 
-export const IMPLEMENTED_DAYS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-export const DEFAULT_INTRO_DAYS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-export const FEATURED_TODAY_DAY = 12;
+export const IMPLEMENTED_DAYS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+export const DEFAULT_INTRO_DAYS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+export const FEATURED_TODAY_DAY = 14;
 
 export const BELL_SPAWNS = [
   { id: 1, x: -2.95, z: -2.95, label: 'Pine Meadow Bell' },
@@ -68,6 +68,14 @@ export const ADVENT_DAYS = Array.from({ length: 25 }, (_, index) => {
     12: {
       title: 'Wind-up Reindeer Bench',
       note: 'Happy Dec 12! A brass-keyed origami toy reindeer darting back and forth from one end of the testing workbench to the other—tap to wind it into a sprint!',
+    },
+    13: {
+      title: 'Crystal Snowflake Fountain',
+      note: 'Happy Dec 13! An octagonal limestone pavilion fountain with a glossy ice-blue basin and a levitating crystal snowflake spire—tap to awaken a frost-gold wish!',
+    },
+    14: {
+      title: 'North Pole Mini Express',
+      note: 'Happy Dec 14! A folded-paper steam locomotive puffing along a diagonal timber railway past a glowing crossing signal with a parcel-laden tender—tap to blow the whistle and puff steam!',
     },
   };
 

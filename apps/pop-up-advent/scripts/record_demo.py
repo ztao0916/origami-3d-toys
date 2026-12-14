@@ -67,7 +67,22 @@ def synthesize_fallback_wav(wav_path, duration_s, events):
         for idx, hz in enumerate([1046.5, 1318.5, 1567.98]):
             add_chime(t0 + idx * 0.075, hz, dur=0.45, gain=0.20)
 
-    scale = {1: 659.25, 2: 783.99, 3: 880.0, 4: 1046.5, 5: 523.25, 6: 587.33, 7: 659.25, 8: 783.99, 9: 659.25, 10: 783.99, 11: 880.0, 12: 1046.5}
+    scale = {
+        1: 659.25,
+        2: 783.99,
+        3: 880.0,
+        4: 1046.5,
+        5: 523.25,
+        6: 587.33,
+        7: 659.25,
+        8: 783.99,
+        9: 659.25,
+        10: 783.99,
+        11: 880.0,
+        12: 1046.5,
+        13: 523.25,
+        14: 587.33,
+    }
     for kind, t_ev, arg in events:
         if kind == "fold":
             add_fold(t_ev)
@@ -96,8 +111,23 @@ def main():
         shutil.rmtree(TMP_DIR)
     os.makedirs(TMP_DIR, exist_ok=True)
 
-    mp4_path = os.path.join(OUT_DIR, "pop-up-advent-day12.mp4")
-    cover_path = os.path.join(OUT_DIR, "pop-up-advent-day12-cover.png")
+    demo_day = int(os.environ.get("ADVENT_DEMO_DAY", "14"))
+    if demo_day == 13:
+        hero_x, hero_z = 0.0, 0.0
+        approach_x, approach_z = 0.0, -0.95
+        stand_x, stand_z = -0.82, 0.68
+        intro_count = 12
+        walk_to_tile_s = 1.15
+    else:
+        demo_day = 14
+        hero_x, hero_z = 2.0, 0.0
+        approach_x, approach_z = 1.8, -0.95
+        stand_x, stand_z = 1.18, 0.68
+        intro_count = 13
+        walk_to_tile_s = 1.45
+
+    mp4_path = os.path.join(OUT_DIR, f"pop-up-advent-day{demo_day}.mp4")
+    cover_path = os.path.join(OUT_DIR, f"pop-up-advent-day{demo_day}-cover.png")
     raw_audio_webm = os.path.join(TMP_DIR, "raw_audio.webm")
     fallback_wav = os.path.join(TMP_DIR, "fallback_audio.wav")
 
@@ -139,72 +169,70 @@ def main():
         trim_start_s = max(0.0, t_action_start - t_record_start)
 
         page.evaluate(
-            """async () => {
+            f"""async () => {{
                 await window.__POPUP_ADVENT__.startAudioCapture();
                 window.__POPUP_ADVENT__.hud.resetBtn.click();
-            }"""
+                if ({demo_day} === 13) {{
+                    const tm = window.__POPUP_ADVENT__.tileManager;
+                    tm._introQueue = tm._introQueue.filter((item) => item.day !== 13);
+                }}
+            }}"""
         )
 
-        # Scheduled timestamps of Day 1-11 intro fold+chimes (0.25s..2.45s)
-        audio_events.extend([
-            ("fold", 0.25, 1),
-            ("fold", 0.47, 2),
-            ("fold", 0.69, 3),
-            ("fold", 0.91, 4),
-            ("fold", 1.13, 5),
-            ("fold", 1.35, 6),
-            ("fold", 1.57, 7),
-            ("fold", 1.79, 8),
-            ("fold", 2.01, 9),
-            ("fold", 2.23, 10),
-            ("fold", 2.45, 11),
-        ])
+        # Scheduled timestamps of intro fold+chimes (Day 1..12 or Day 1..13)
+        for d in range(1, intro_count + 1):
+            audio_events.append(("fold", 0.25 + (d - 1) * 0.22, d))
 
-        # 0-3.1s: Overview establishing shot (Day 1-11 stand up, edge lights glow, snow falls, Day 12 pulses)
-        time.sleep(3.1)
+        # 0-3.2s: Overview establishing shot (intro days stand up, edge lights glow, snow falls, Today beacon pulses)
+        time.sleep(3.2)
 
-        # 3.1-7.0s: Switch to View: Follow, pick up Bell #2 (-1.0, -2.95) & glide toward Day 12 (-2.0, -0.5)
+        # Switch to View: Follow, pick up Bell #2 (-1.0, -2.95) & glide toward hero tile
         page.click('[data-action="view"]')
-        time.sleep(1.2)
+        time.sleep(1.1)
         page.evaluate("() => window.__POPUP_ADVENT__.traveler.setClickTarget({ x: -1.0, z: -2.95 })")
-        time.sleep(1.65)
+        time.sleep(1.6)
         audio_events.append(("bell", time.monotonic() - t_action_start - 0.15, 2))
         page.evaluate(
-            """() => {
+            f"""() => {{
                 window.__POPUP_ADVENT__.hud.hideNoteCard();
-                window.__POPUP_ADVENT__.traveler.setClickTarget({ x: -2.0, z: -0.95 });
-            }"""
+                window.__POPUP_ADVENT__.traveler.setClickTarget({{ x: {approach_x}, z: {approach_z} }});
+            }}"""
         )
-        time.sleep(1.1)
+        time.sleep(walk_to_tile_s)
 
-        # 7.0-9.1s: Click Day 12 (-2.0, 0.0) to pop open Wind-up Reindeer Bench + Note Card
-        d12_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(-2.0, 0.0, 0.14)")
-        page.mouse.click(d12_pt["x"], d12_pt["y"])
-        audio_events.append(("fold", time.monotonic() - t_action_start, 12))
-        time.sleep(2.1)
+        # Click hero tile to pop open + show Note Card (keep traveler standing beside the diorama, not inside it)
+        hero_pt = page.evaluate(
+            f"() => window.__POPUP_ADVENT__.projectWorldToScreen({hero_x}, {hero_z}, 0.14)"
+        )
+        page.mouse.click(hero_pt["x"], hero_pt["y"])
+        page.evaluate(f"() => window.__POPUP_ADVENT__.traveler.setClickTarget({{ x: {stand_x}, z: {stand_z} }})")
+        audio_events.append(("fold", time.monotonic() - t_action_start, demo_day))
+        time.sleep(2.0)
 
-        # 9.1-11.4s: Slight zoom out & smooth drag orbit to showcase running wind-up reindeer beside Day 11 & Day 7
+        # Slight zoom out & smooth drag orbit to showcase animated hero in crisp close-up
         page.mouse.move(640, 360)
         page.mouse.wheel(0, 175)
         time.sleep(0.25)
         page.mouse.move(640, 360)
         page.mouse.down()
-        for step in range(1, 26):
-            frac = step / 25.0
-            page.mouse.move(640 - 75 * frac, 360 + 20 * frac)
+        for step in range(1, 21):
+            frac = step / 20.0
+            page.mouse.move(640 - 70 * frac, 360 + 18 * frac)
             time.sleep(0.045)
         page.mouse.up()
-        time.sleep(0.65)
+        time.sleep(0.55)
 
-        # 11.4-13.5s: Poke Day 12 Wind-up Reindeer Bench for sprint boost & sparkles, then capture cover
-        poke_pt = page.evaluate("() => window.__POPUP_ADVENT__.projectWorldToScreen(-2.0, 0.0, 0.20)")
+        # Poke hero tile for particles & boost, keeping traveler beside the model, then capture 1280x720 cover
+        poke_pt = page.evaluate(
+            f"() => window.__POPUP_ADVENT__.projectWorldToScreen({hero_x}, {hero_z}, 0.22)"
+        )
         page.mouse.click(poke_pt["x"], poke_pt["y"])
-        audio_events.append(("poke", time.monotonic() - t_action_start, 12))
-        time.sleep(0.34)
+        page.evaluate(f"() => window.__POPUP_ADVENT__.traveler.setClickTarget({{ x: {stand_x}, z: {stand_z} }})")
+        audio_events.append(("poke", time.monotonic() - t_action_start, demo_day))
+        time.sleep(0.36)
 
-        # Capture 1280x720 highlight cover screenshot with Day 12 Wind-up Reindeer, sparkles & Note Card
         page.screenshot(path=cover_path)
-        time.sleep(1.5)
+        time.sleep(1.3)
 
         t_action_end = time.monotonic()
         total_duration_s = t_action_end - t_action_start

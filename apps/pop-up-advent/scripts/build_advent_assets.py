@@ -1422,6 +1422,181 @@ def build_day12_windup_reindeer():
     return col, root
 
 
+def build_day13_wishing_fountain():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day13_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day13", col)
+
+    # 1. Octagonal Stone Wishing Fountain & Shimmering Ice Pool (open center preserves Day 8 view)
+    fount_h = create_empty("Hinge_Fold_Fountain", col, parent=root, loc=(0.0, 0.0, 0.025))
+    build_snow_mound_plate("D13_SnowBase", col, fount_h, (0.0, 0.0, 0.0), 0.76, 0.76, 0.036, pal)
+
+    oct_step = [(math.cos(i * math.pi / 4.0) * 0.64, math.sin(i * math.pi / 4.0) * 0.64) for i in range(8)]
+    step = create_extruded_card("D13_StoneStep", oct_step, 0.048, pal["stone"], pal["edge"], bevel_width=0.005)
+    for v in step.data.vertices:
+        v.co.z += 0.024
+    step.data.update()
+    link_obj(step, col, fount_h, loc=(0.0, 0.0, 0.032))
+
+    # 8 perimeter stone basin walls + inner glossy ice-blue water surface
+    for k in range(8):
+        a = (k + 0.5) * (math.pi / 4.0)
+        wx = math.cos(a) * 0.50
+        wy = math.sin(a) * 0.50
+        link_obj(
+            make_beveled_box(f"D13_BasinWall_{k}", 0.43, 0.085, 0.13, pal["stone"], pal["snow"], bevel_width=0.005),
+            col,
+            fount_h,
+            loc=(wx, wy, 0.075),
+            rot=(0.0, 0.0, a + math.pi * 0.5),
+        )
+        link_obj(
+            make_beveled_box(f"D13_BasinCap_{k}", 0.44, 0.098, 0.026, pal["snow"], pal["edge"], bevel_width=0.003),
+            col,
+            fount_h,
+            loc=(wx, wy, 0.205),
+            rot=(0.0, 0.0, a + math.pi * 0.5),
+        )
+
+    oct_water = [(math.cos(i * math.pi / 4.0) * 0.49, math.sin(i * math.pi / 4.0) * 0.49) for i in range(8)]
+    water = create_extruded_card("D13_IcePool", oct_water, 0.024, pal["ice_pond"], pal["ice_deep"], bevel_width=0.003)
+    for v in water.data.vertices:
+        v.co.z += 0.012
+    water.data.update()
+    link_obj(water, col, fount_h, loc=(0.0, 0.0, 0.135))
+
+    # Central stone & gold pedestal
+    link_obj(make_beveled_box("D13_PedestalBase", 0.22, 0.22, 0.14, pal["stone"], pal["gold_foil"], bevel_width=0.005), col, fount_h, loc=(0.0, 0.0, 0.14))
+    link_obj(make_beveled_box("D13_PedestalRim", 0.26, 0.26, 0.04, pal["gold_foil"], pal["edge"], bevel_width=0.004), col, fount_h, loc=(0.0, 0.0, 0.28))
+
+    # 4 Slender Golden Corner Columns + Hanging Warm Lanterns + Open Lattice Crown Canopy
+    for cx, cy, cname in [(-0.41, -0.41, "FL"), (0.41, -0.41, "FR"), (-0.41, 0.41, "BL"), (0.41, 0.41, "BR")]:
+        link_obj(make_beveled_box(f"D13_Col_{cname}", 0.052, 0.052, 0.68, pal["gold_foil"], pal["edge"], bevel_width=0.004), col, fount_h, loc=(cx, cy, 0.18))
+        link_obj(make_beveled_box(f"D13_Lantern_Col{cname}", 0.088, 0.088, 0.095, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.004), col, fount_h, loc=(cx, cy, 0.68))
+
+        # Diagonal golden arch rib rising to central crown ring
+        ang_c = math.atan2(cy, cx)
+        link_obj(
+            make_beveled_box(f"D13_Rib_{cname}", 0.56, 0.036, 0.038, pal["gold_foil"], pal["edge"], origin_bottom=False, bevel_width=0.003),
+            col,
+            fount_h,
+            loc=(cx * 0.52, cy * 0.52, 0.94),
+            rot=(0.0, math.radians(-24), ang_c),
+        )
+
+    # Top open crown ring & crossed golden origami star finial
+    link_obj(make_beveled_box("D13_CrownRing", 0.22, 0.22, 0.06, pal["gold_foil"], pal["edge"], bevel_width=0.005), col, fount_h, loc=(0.0, 0.0, 1.00))
+    star_pts = []
+    for i in range(10):
+        a = math.radians(i * 36.0 + 90.0)
+        r = 0.135 if i % 2 == 0 else 0.058
+        star_pts.append((math.cos(a) * r, math.sin(a) * r))
+    for s_idx, rz in enumerate((0.0, math.pi * 0.5)):
+        star = create_extruded_card(f"D13_CrownStar_{s_idx}", star_pts, 0.024, pal["gold_foil"], pal["edge"], bevel_width=0.003)
+        stand_upright(star)
+        link_obj(star, col, fount_h, loc=(0.0, 0.0, 1.18), rot=(0.0, 0.0, rz))
+
+    # 2. Floating Rotating Snowflake Crystal Spire (Fountain_CrystalPivot)
+    crys = create_empty("Fountain_CrystalPivot", col, parent=fount_h, loc=(0.0, 0.0, 0.56))
+    flake_pts = []
+    for i in range(16):
+        a = math.radians(i * 22.5)
+        r = 0.22 if i % 2 == 0 else 0.095
+        flake_pts.append((math.cos(a) * r, math.sin(a) * r))
+    for f_idx, rz in enumerate((0.0, math.pi * 0.5)):
+        flake = create_extruded_card(f"D13_Flake_{f_idx}", flake_pts, 0.024, pal["ice_pond"], pal["snow"], bevel_width=0.003)
+        stand_upright(flake)
+        link_obj(flake, col, crys, rot=(0.0, 0.0, rz))
+    link_obj(make_beveled_box("D13_Lantern_CrystalCore", 0.11, 0.11, 0.11, pal["lantern_glow"], pal["gold_foil"], origin_bottom=False, bevel_width=0.005), col, crys, rot=(math.radians(45), math.radians(45), 0.0))
+
+    # Cozy snow-dusted wishing benches at front-left & front-right
+    for bx, rot_z, bname in [(-0.56, 0.65, "L"), (0.56, -0.65, "R")]:
+        link_obj(make_beveled_box(f"D13_Bench_{bname}", 0.24, 0.10, 0.065, pal["wood_warm"], pal["edge"], bevel_width=0.004), col, fount_h, loc=(bx, -0.46, 0.03), rot=(0.0, 0.0, rot_z))
+        link_obj(make_beveled_box(f"D13_BenchSnow_{bname}", 0.22, 0.08, 0.022, pal["snow"], pal["edge"], bevel_width=0.002), col, fount_h, loc=(bx, -0.46, 0.095), rot=(0.0, 0.0, rot_z))
+
+    create_empty("Fountain_Top", col, parent=fount_h, loc=(0.0, 0.0, 1.15))
+
+    return col, root
+
+
+def build_day14_mini_express():
+    pal = init_christmas_palette()
+    col = bpy.data.collections.new("Day14_Collection")
+    bpy.context.scene.collection.children.link(col)
+    root = create_empty("Advent_Day14", col)
+
+    yaw = math.radians(18.0)
+
+    # 1. Diagonal Timber Railway Bed, Steel Rails, Crossing Signal & Station Plaque
+    rail_h = create_empty("Hinge_Fold_Railway", col, parent=root, loc=(0.0, 0.0, 0.025))
+    build_snow_mound_plate("D14_SnowBase", col, rail_h, (0.0, 0.0, 0.0), 0.78, 0.68, 0.036, pal)
+
+    track_grp = create_empty("D14_TrackBed", col, parent=rail_h, loc=(0.0, -0.02, 0.03), rot=(0.0, 0.0, yaw))
+    link_obj(make_beveled_box("D14_Ballast", 1.38, 0.36, 0.022, pal["stone"], pal["edge"], bevel_width=0.003), col, track_grp)
+    for t_i in range(9):
+        tx = -0.56 + t_i * 0.14
+        link_obj(make_beveled_box(f"D14_Tie_{t_i}", 0.052, 0.30, 0.024, pal["wood"], pal["edge"], bevel_width=0.002), col, track_grp, loc=(tx, 0.0, 0.016))
+    for ry, rname in [(-0.105, "F"), (0.105, "B")]:
+        link_obj(make_beveled_box(f"D14_Rail_{rname}", 1.34, 0.026, 0.028, pal["ice_deep"], pal["gold_foil"], bevel_width=0.002), col, track_grp, loc=(0.0, ry, 0.038))
+
+    # Crossing signal post & red/white gate arm at back-left
+    sig_h = create_empty("Hinge_Fold_Signal", col, parent=root, loc=(-0.54, 0.34, 0.025), rot=(0.0, 0.0, -0.25))
+    link_obj(make_beveled_box("D14_SigPost", 0.052, 0.052, 0.50, pal["charcoal"], pal["edge"], bevel_width=0.003), col, sig_h)
+    link_obj(make_beveled_box("D14_SigBox", 0.18, 0.055, 0.085, pal["charcoal"], pal["gold_foil"], bevel_width=0.003), col, sig_h, loc=(0.0, -0.02, 0.42))
+    link_obj(make_beveled_box("D14_Lantern_Signal", 0.065, 0.065, 0.065, pal["lantern_glow"], pal["red"], bevel_width=0.003), col, sig_h, loc=(-0.04, -0.04, 0.45))
+    link_obj(make_beveled_box("D14_SigRed", 0.065, 0.065, 0.065, pal["red"], pal["gold_foil"], bevel_width=0.003), col, sig_h, loc=(0.04, -0.04, 0.45))
+    for g_i in range(4):
+        mat_g = pal["red"] if g_i % 2 == 0 else pal["snow"]
+        link_obj(make_beveled_box(f"D14_Gate_{g_i}", 0.08, 0.026, 0.028, mat_g, pal["edge"], bevel_width=0.002), col, sig_h, loc=(0.07 + g_i * 0.08, -0.03, 0.24), rot=(0.0, math.radians(-18), 0.0))
+
+    # Mini express station signboard at front-right
+    sign_h = create_empty("Hinge_Fold_ExpressSign", col, parent=root, loc=(0.56, -0.36, 0.025), rot=(0.0, 0.0, -0.38))
+    link_obj(make_beveled_box("D14_SignPost", 0.046, 0.046, 0.28, pal["wood"], pal["edge"], bevel_width=0.003), col, sign_h)
+    link_obj(make_beveled_box("D14_SignBoard", 0.24, 0.036, 0.13, pal["pine_dark"], pal["gold_foil"], bevel_width=0.004), col, sign_h, loc=(0.0, 0.0, 0.21))
+
+    # 2. Forest-Green Steam Locomotive & Gift Tender Car (Train_Pivot)
+    train_h = create_empty("Hinge_Fold_Express", col, parent=root, loc=(0.0, -0.02, 0.095), rot=(0.0, 0.0, yaw))
+    t_pivot = create_empty("Train_Pivot", col, parent=train_h, loc=(0.0, 0.0, 0.0))
+
+    # Locomotive chassis, cowcatcher & 4 crimson wheels (facing local -X)
+    link_obj(make_beveled_box("D14_LocoFrame", 0.56, 0.21, 0.055, pal["charcoal"], pal["gold_foil"], bevel_width=0.004), col, t_pivot, loc=(-0.22, 0.0, 0.03))
+    link_obj(make_beveled_box("D14_Cowcatcher", 0.09, 0.20, 0.07, pal["red"], pal["gold_foil"], bevel_width=0.003), col, t_pivot, loc=(-0.51, 0.0, 0.01), rot=(0.0, math.radians(-26), 0.0))
+    for wx in (-0.40, -0.26, -0.08):
+        for wy in (-0.115, 0.115):
+            link_obj(make_beveled_box(f"D14_Wheel_{wx:.2f}_{wy:.2f}", 0.085, 0.026, 0.085, pal["red"], pal["gold_foil"], origin_bottom=False, bevel_width=0.006), col, t_pivot, loc=(wx, wy, 0.032), rot=(0.0, math.radians(45), 0.0))
+
+    # Forest-green boiler + golden boiler bands + glowing headlamp + tall copper smokestack
+    link_obj(make_beveled_box("D14_Boiler", 0.34, 0.175, 0.175, pal["pine_dark"], pal["edge"], bevel_width=0.008), col, t_pivot, loc=(-0.31, 0.0, 0.085))
+    for bx in (-0.40, -0.24):
+        link_obj(make_beveled_box(f"D14_Band_{bx:.2f}", 0.028, 0.185, 0.185, pal["gold_foil"], pal["edge"], bevel_width=0.003), col, t_pivot, loc=(bx, 0.0, 0.083))
+    link_obj(make_beveled_box("D14_Lantern_Headlamp", 0.048, 0.068, 0.068, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.004), col, t_pivot, loc=(-0.49, 0.0, 0.14))
+
+    link_obj(make_beveled_box("D14_ChimneyBase", 0.075, 0.075, 0.16, pal["copper"], pal["edge"], bevel_width=0.004), col, t_pivot, loc=(-0.39, 0.0, 0.25))
+    link_obj(make_beveled_box("D14_ChimneyFlange", 0.105, 0.105, 0.042, pal["gold_foil"], pal["edge"], bevel_width=0.004), col, t_pivot, loc=(-0.39, 0.0, 0.40))
+    create_empty("Train_Chimney", col, parent=t_pivot, loc=(-0.39, 0.0, 0.47))
+
+    # Crimson & gold locomotive cab with warm glowing side windows & snowy roof
+    link_obj(make_beveled_box("D14_CabBody", 0.21, 0.22, 0.24, pal["red"], pal["gold_foil"], bevel_width=0.005), col, t_pivot, loc=(-0.05, 0.0, 0.085))
+    link_obj(make_beveled_box("D14_CabRoof", 0.25, 0.26, 0.042, pal["snow"], pal["edge"], bevel_width=0.005), col, t_pivot, loc=(-0.05, 0.0, 0.325))
+    for wy in (-0.112, 0.112):
+        link_obj(make_beveled_box(f"D14_Lantern_Cab_{wy:.2f}", 0.095, 0.026, 0.095, pal["lantern_glow"], pal["gold_foil"], bevel_width=0.003), col, t_pivot, loc=(-0.05, wy, 0.19))
+
+    # Coupling bar + Gift-Laden Tender Car
+    link_obj(make_beveled_box("D14_Coupler", 0.16, 0.032, 0.028, pal["gold_foil"], pal["edge"], bevel_width=0.002), col, t_pivot, loc=(0.11, 0.0, 0.045))
+    link_obj(make_beveled_box("D14_TenderBed", 0.40, 0.21, 0.065, pal["royal_blue"], pal["gold_foil"], bevel_width=0.004), col, t_pivot, loc=(0.35, 0.0, 0.03))
+    for wx in (0.24, 0.46):
+        for wy in (-0.115, 0.115):
+            link_obj(make_beveled_box(f"D14_TWheel_{wx:.2f}_{wy:.2f}", 0.075, 0.026, 0.075, pal["red"], pal["gold_foil"], origin_bottom=False, bevel_width=0.005), col, t_pivot, loc=(wx, wy, 0.028), rot=(0.0, math.radians(45), 0.0))
+
+    # Gift parcels stacked in tender car
+    link_obj(make_beveled_box("D14_Parcel1", 0.14, 0.14, 0.11, pal["mint_candy"], pal["edge"], bevel_width=0.004), col, t_pivot, loc=(0.27, -0.02, 0.095), rot=(0.0, 0.0, 0.18))
+    link_obj(make_beveled_box("D14_Parcel2", 0.14, 0.14, 0.12, pal["red"], pal["gold_foil"], bevel_width=0.004), col, t_pivot, loc=(0.43, 0.02, 0.095), rot=(0.0, 0.0, -0.22))
+    link_obj(make_beveled_box("D14_Parcel3", 0.11, 0.11, 0.095, pal["gold_foil"], pal["edge"], bevel_width=0.004), col, t_pivot, loc=(0.36, 0.0, 0.21), rot=(0.0, 0.0, 0.35))
+
+    return col, root
+
+
 def export_model(col, root, filename):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in col.objects:
@@ -1454,6 +1629,8 @@ def main():
         ("10", build_day10_ferris_wheel, "advent_day10.glb"),
         ("11", build_day11_toy_workshop, "advent_day11.glb"),
         ("12", build_day12_windup_reindeer, "advent_day12.glb"),
+        ("13", build_day13_wishing_fountain, "advent_day13.glb"),
+        ("14", build_day14_mini_express, "advent_day14.glb"),
     ]
     for day_id, builder, fname in builders:
         if only_day and day_id != only_day:

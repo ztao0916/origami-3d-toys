@@ -18,7 +18,7 @@ import {
   buildCollectibleBell,
 } from './AdventModels.js';
 
-const LANTERN_POOL_SIZE = 12;
+const LANTERN_POOL_SIZE = 14;
 const LANTERN_COLOR = 0xffb347;
 const LANTERN_INTENSITY = 0.92;
 const LANTERN_DISTANCE = 4.4;
@@ -94,6 +94,13 @@ export class AdventTileManager {
     this._windupKey = null;
     this._windupPhase = 0;
     this._windupBoost = 0;
+    this._fountainCrystalPivot = null;
+    this._fountainCrystalBaseY = 0;
+    this._fountainBoost = 0;
+    this._trainPivot = null;
+    this._trainBaseY = 0;
+    this._trainPhase = 0;
+    this._trainBoost = 0;
 
     this._bells = [];
     this._particles = [];
@@ -139,6 +146,8 @@ export class AdventTileManager {
       const animator = new TileFoldAnimator(group, dayMeta, this.onFoldEvent);
       const lanternObject = dayMeta.implemented ? findNamedObject(group, 'Lantern') : null;
       const emitterNode =
+        findNamedObject(group, 'Train_Chimney') ||
+        findNamedObject(group, 'Fountain_Top') ||
         findNamedObject(group, 'Bench_Top') ||
         findNamedObject(group, 'Workshop_Top') ||
         findNamedObject(group, 'Ferris_Top') ||
@@ -204,6 +213,14 @@ export class AdventTileManager {
         this._windupDeer = findNamedObject(group, 'Windup_ReindeerPivot');
         this._windupBaseY = this._windupDeer ? this._windupDeer.position.y : 0;
         this._windupKey = findNamedObject(group, 'Windup_Key');
+      } else if (dayMeta.day === 13) {
+        this._fountainCrystalPivot = findNamedObject(group, 'Fountain_CrystalPivot');
+        this._fountainCrystalBaseY = this._fountainCrystalPivot
+          ? this._fountainCrystalPivot.position.y
+          : 0;
+      } else if (dayMeta.day === 14) {
+        this._trainPivot = findNamedObject(group, 'Train_Pivot');
+        this._trainBaseY = this._trainPivot ? this._trainPivot.position.y : 0;
       }
 
       const hitMesh = new THREE.Mesh(hitGeo, hitMat);
@@ -318,12 +335,14 @@ export class AdventTileManager {
       origin.set(entry.meta.worldX, 0.88, entry.meta.worldZ);
     } else if (entry.day === 12) {
       origin.set(entry.meta.worldX, 0.86, entry.meta.worldZ);
+    } else if (entry.day === 13) {
+      origin.set(entry.meta.worldX, 1.02, entry.meta.worldZ);
     } else if (entry.emitterNode) {
       entry.emitterNode.getWorldPosition(origin);
     }
 
-    const isSmoke = entry.day === 2 || entry.day === 4 || entry.day === 5;
-    const isFrost = entry.day === 6;
+    const isSmoke = entry.day === 2 || entry.day === 4 || entry.day === 5 || entry.day === 14;
+    const isFrost = entry.day === 6 || entry.day === 13;
     const isCarousel = entry.day === 7;
     const isNutcracker = entry.day === 8;
     const isSleigh = entry.day === 9;
@@ -436,6 +455,10 @@ export class AdventTileManager {
       this._workshopBoost = 2.0;
     } else if (day === 12) {
       this._windupBoost = 2.2;
+    } else if (day === 13) {
+      this._fountainBoost = 2.6;
+    } else if (day === 14) {
+      this._trainBoost = 2.0;
     }
     this._glowPulseTimers.set(day, 0.75);
     this._spawnPokeParticles(entry);
@@ -700,6 +723,31 @@ export class AdventTileManager {
       }
       if (this._windupBoost > 0) {
         this._windupBoost = Math.max(0, this._windupBoost - safeDt * 1.5);
+      }
+    }
+
+    // 2i. Day 13 levitating rotating snowflake crystal spire in the wishing fountain
+    if (this._fountainCrystalPivot && this.openedDays.has(13)) {
+      this._fountainCrystalPivot.rotation.y += safeDt * (1.25 + this._fountainBoost * 1.8);
+      this._fountainCrystalPivot.position.y =
+        this._fountainCrystalBaseY +
+        Math.sin(this._beaconClock * 2.8) * (0.042 + this._fountainBoost * 0.015);
+      if (this._fountainBoost > 0) {
+        this._fountainBoost = Math.max(0, this._fountainBoost - safeDt * 1.8);
+      }
+    }
+
+    // 2j. Day 14 miniature steam express chugging back and forth along its diagonal rails
+    if (this._trainPivot && this.openedDays.has(14)) {
+      const chugRate = 0.95 + this._trainBoost * 1.45;
+      this._trainPhase += safeDt * chugRate;
+      this._trainPivot.position.x = Math.sin(this._trainPhase) * 0.14;
+      const chug = Math.sin(this._trainPhase * 6.0);
+      this._trainPivot.position.y =
+        this._trainBaseY + Math.abs(chug) * (0.016 + this._trainBoost * 0.012);
+      this._trainPivot.rotation.z = chug * (0.025 + this._trainBoost * 0.018);
+      if (this._trainBoost > 0) {
+        this._trainBoost = Math.max(0, this._trainBoost - safeDt * 1.5);
       }
     }
 
